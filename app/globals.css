@@ -1,26 +1,59 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --noir-bg: #090b10;
+  --noir-surface: #111520;
+  --noir-border: rgba(255, 255, 255, 0.1);
+  --noir-accent: #f59e0b;
+  --noir-danger: #ef4444;
+  --celebrate-bg: #fff8f0;
+  --celebrate-surface: #ffffff;
+  --celebrate-ink: #1e1b18;
+  --celebrate-accent: #e11d48;
+  --celebrate-gold: #d97706;
+}
+
+.bg-dossier-grid {
+  background-color: var(--noir-bg);
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.08), transparent 55%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+}
+
+.bg-celebration-canvas {
+  background-color: var(--celebrate-bg);
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(251, 191, 36, 0.18), transparent 45%),
+    radial-gradient(circle at 85% 20%, rgba(244, 63, 94, 0.12), transparent 40%),
+    radial-gradient(circle at 50% 95%, rgba(251, 146, 60, 0.15), transparent 50%);
+}
+
+@keyframes flicker-flame {
+  0%, 100% {
+    transform: scale(1) rotate(-1deg);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.06, 0.94) rotate(2deg);
+    opacity: 1;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.animate-flame {
+  animation: flicker-flame 0.9s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flame {
+    animation: none;
+  }
 }

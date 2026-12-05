@@ -33,11 +33,140 @@ export const InsideJokeSchema = z.object({
 });
 export type InsideJoke = z.infer<typeof InsideJokeSchema>;
 
+export function isAllowedPhotoUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/")) return true;
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return true;
+  }
+  return false;
+}
+
 export const PhotoItemSchema = z.object({
-  url: z.string().trim().min(1),
+  url: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2_500_000)
+    .refine(isAllowedPhotoUrl, "Photo must be an http(s) URL, local path, or uploaded image"),
   caption: z.string().trim().max(120).optional(),
 });
 export type PhotoItem = z.infer<typeof PhotoItemSchema>;
+
+export const RecipientTypeSchema = z.enum([
+  "girl",
+  "boy",
+  "close-friend",
+  "best-friend",
+  "special-someone",
+  "family",
+  "custom",
+]);
+export type RecipientType = z.infer<typeof RecipientTypeSchema>;
+
+export const RelationshipPresetSchema = z.enum([
+  "friend",
+  "best-friend",
+  "classmate",
+  "partner",
+  "sibling",
+  "cousin",
+  "parent",
+  "other",
+]);
+export type RelationshipPreset = z.infer<typeof RelationshipPresetSchema>;
+
+export const ExperienceMoodSchema = z.enum([
+  "funny",
+  "cute",
+  "emotional",
+  "romantic",
+  "mixed",
+]);
+export type ExperienceMood = z.infer<typeof ExperienceMoodSchema>;
+
+export const MixedMoodWeightsSchema = z.object({
+  funny: z.number().int().min(0).max(100).default(40),
+  cute: z.number().int().min(0).max(100).default(30),
+  emotional: z.number().int().min(0).max(100).default(30),
+  romantic: z.number().int().min(0).max(100).default(0),
+});
+export type MixedMoodWeights = z.infer<typeof MixedMoodWeightsSchema>;
+
+export const ExperienceLanguageSchema = z.enum([
+  "en",
+  "hi",
+  "mr",
+  "hinglish",
+]);
+export type ExperienceLanguage = z.infer<typeof ExperienceLanguageSchema>;
+
+export const HumorLevelSchema = z.enum(["mild", "moderate", "high", "chaotic"]);
+export type HumorLevel = z.infer<typeof HumorLevelSchema>;
+
+export const EmotionalIntensitySchema = z.enum(["light", "balanced", "deep"]);
+export type EmotionalIntensity = z.infer<typeof EmotionalIntensitySchema>;
+
+export const RomanticIntensitySchema = z.enum(["subtle", "moderate", "strong"]);
+export type RomanticIntensity = z.infer<typeof RomanticIntensitySchema>;
+
+export const AgeStyleSchema = z.enum([
+  "minimal",
+  "funny",
+  "cute",
+  "emotional",
+  "romantic",
+]);
+export type AgeStyle = z.infer<typeof AgeStyleSchema>;
+
+export const AgePlacementSchema = z.object({
+  openingInvitation: z.boolean().default(false),
+  cakeCelebration: z.boolean().default(true),
+  finalWishes: z.boolean().default(false),
+});
+export type AgePlacement = z.infer<typeof AgePlacementSchema>;
+
+export const ContentSourceSchema = z.enum([
+  "default",
+  "manual",
+  "ai",
+  "fallback",
+  "mixed",
+]);
+export type ContentSource = z.infer<typeof ContentSourceSchema>;
+
+export const MoodInteractionMessagesSchema = z.object({
+  funny: z.string().trim().max(220).optional(),
+  cute: z.string().trim().max(220).optional(),
+  emotional: z.string().trim().max(220).optional(),
+  romantic: z.string().trim().max(220).optional(),
+});
+export type MoodInteractionMessages = z.infer<
+  typeof MoodInteractionMessagesSchema
+>;
+
+export const ExperienceContentSchema = z.object({
+  openingHeadline: z.string().trim().max(180).optional(),
+  openingQuestion: z.string().trim().max(180).optional(),
+  yesButtonLabel: z.string().trim().max(48).optional(),
+  noButtonLabel: z.string().trim().max(48).optional(),
+  yesReactionMessage: z.string().trim().max(200).optional(),
+  noClickMessages: z.array(z.string().trim().min(1).max(160)).max(6).optional(),
+  catDialogues: z.array(z.string().trim().min(1).max(180)).max(6).optional(),
+  moodMessages: MoodInteractionMessagesSchema.optional(),
+  transitionMessage: z.string().trim().max(160).optional(),
+  memoriesHeading: z.string().trim().max(120).optional(),
+  memoriesSubtitle: z.string().trim().max(180).optional(),
+  memoryCaptions: z.array(z.string().trim().max(120)).max(8).optional(),
+  cakeRevealTitle: z.string().trim().max(140).optional(),
+  cakeRevealMessage: z.string().trim().max(240).optional(),
+  ageMessage: z.string().trim().max(180).optional(),
+  contentSource: ContentSourceSchema.optional(),
+  lastGeneratedAt: z.string().optional(),
+});
+export type ExperienceContent = z.infer<typeof ExperienceContentSchema>;
 
 export const BirthdayProfileSchema = z.object({
   id: z.string().min(1),
@@ -52,7 +181,26 @@ export const BirthdayProfileSchema = z.object({
   name: z.string().trim().min(1, "Recipient name is required").max(60),
   nickname: z.string().trim().max(40).optional(),
   pronouns: z.enum(["he", "she", "they", "none"]).default("none"),
-  relationship: z.string().trim().max(40).optional(),
+  recipientType: RecipientTypeSchema.default("close-friend"),
+  customRecipientType: z.string().trim().max(60).optional(),
+  relationshipPreset: RelationshipPresetSchema.default("friend"),
+  relationship: z.string().trim().max(80).optional(),
+  mood: ExperienceMoodSchema.default("cute"),
+  mixedMoodWeights: MixedMoodWeightsSchema.default({
+    funny: 40,
+    cute: 30,
+    emotional: 30,
+    romantic: 0,
+  }),
+  language: ExperienceLanguageSchema.default("en"),
+  languageInstructions: z.string().trim().max(240).optional(),
+  humorLevel: HumorLevelSchema.default("moderate"),
+  emotionalIntensity: EmotionalIntensitySchema.default("balanced"),
+  romanticIntensity: RomanticIntensitySchema.default("subtle"),
+  personalDetails: z.string().trim().max(1200).optional(),
+  personalMemories: z.array(z.string().trim().min(1).max(300)).max(10).default([]),
+  aiInstructions: z.string().trim().max(500).optional(),
+  experienceContent: ExperienceContentSchema.optional(),
 
   traits: z.array(z.string().trim().min(1).max(40)).max(12).default([]),
   habits: z.array(z.string().trim().min(1).max(100)).max(12).default([]),
@@ -89,13 +237,20 @@ export const BirthdayProfileSchema = z.object({
   birthdayMessage: z
     .string()
     .trim()
-    .min(1, "Birthday message is required")
-    .max(4000),
+    .max(4000)
+    .default(""),
   senderName: z.string().trim().max(60).optional(),
+  catMessages: z.array(z.string().trim().min(1).max(160)).max(6).optional(),
   photos: z.array(PhotoItemSchema).max(8).default([]),
   musicTrack: z.enum(["warm", "playful", "none"]).default("warm"),
   showAge: z.boolean().default(false),
   age: z.number().int().min(1).max(120).optional(),
+  ageStyle: AgeStyleSchema.default("minimal"),
+  agePlacement: AgePlacementSchema.default({
+    openingInvitation: false,
+    cakeCelebration: true,
+    finalWishes: false,
+  }),
 
   unlockAt: z.string().optional(),
   passcodeQuestion: z.string().trim().max(120).optional(),
@@ -117,6 +272,9 @@ export const PublicProfileSchema = BirthdayProfileSchema.omit({
   status: true,
   createdAt: true,
   updatedAt: true,
+  personalDetails: true,
+  personalMemories: true,
+  aiInstructions: true,
 }).extend({
   hasPasscode: z.boolean().default(false),
 });
@@ -130,7 +288,18 @@ export function sanitizeProfileForPublic(profile: BirthdayProfile): PublicProfil
     name: profile.name,
     nickname: profile.nickname,
     pronouns: profile.pronouns,
+    recipientType: profile.recipientType,
+    customRecipientType: profile.customRecipientType,
+    relationshipPreset: profile.relationshipPreset,
     relationship: profile.relationship,
+    mood: profile.mood,
+    mixedMoodWeights: profile.mixedMoodWeights,
+    language: profile.language,
+    languageInstructions: profile.languageInstructions,
+    humorLevel: profile.humorLevel,
+    emotionalIntensity: profile.emotionalIntensity,
+    romanticIntensity: profile.romanticIntensity,
+    experienceContent: profile.experienceContent,
     traits: profile.traits,
     habits: profile.habits,
     favorites: profile.favorites,
@@ -146,10 +315,13 @@ export function sanitizeProfileForPublic(profile: BirthdayProfile): PublicProfil
     seed: profile.seed,
     birthdayMessage: profile.birthdayMessage,
     senderName: profile.senderName,
+    catMessages: profile.catMessages,
     photos: profile.photos,
     musicTrack: profile.musicTrack,
     showAge: profile.showAge,
     age: profile.age,
+    ageStyle: profile.ageStyle,
+    agePlacement: profile.agePlacement,
     unlockAt: profile.unlockAt,
     passcodeQuestion: profile.passcodeQuestion,
     hasPasscode: Boolean(profile.passcodeQuestion && profile.passcodeAnswer),

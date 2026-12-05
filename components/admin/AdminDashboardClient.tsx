@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  getPersonalizationScore,
   type BirthdayProfile,
   type Reaction,
 } from "@/lib/schema/profile";
@@ -195,8 +194,17 @@ export function AdminDashboardClient({
         {tab === "profiles" ? (
           <div className="grid grid-cols-1 gap-4">
             {filtered.map((p) => {
-              const pScore = getPersonalizationScore(p);
               const sharePath = buildSharePath(p);
+              const langBadge = (p.language ?? "en").toUpperCase();
+              const moodBadge = (p.mood ?? "cute").toUpperCase();
+              const typeLabel =
+                p.recipientType === "custom" && p.customRecipientType
+                  ? p.customRecipientType
+                  : p.recipientType ?? "friend";
+              const catCount =
+                p.experienceContent?.catDialogues?.length ??
+                p.catMessages?.length ??
+                0;
               return (
                 <article
                   key={p.id}
@@ -216,11 +224,14 @@ export function AdminDashboardClient({
                         <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 font-mono text-[10px] uppercase text-zinc-300">
                           {p.status}
                         </span>
-                        <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] text-amber-200">
-                          Roast {p.roastLevel}/3
+                        <span className="rounded-full border border-rose-400/30 bg-rose-400/10 px-2.5 py-0.5 font-mono text-[10px] text-rose-200">
+                          {moodBadge}
                         </span>
-                        <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-[10px] text-emerald-200">
-                          Tier {pScore.tier} ({pScore.score}%)
+                        <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] text-sky-200">
+                          {langBadge}
+                        </span>
+                        <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 font-mono text-[10px] uppercase text-amber-200">
+                          {typeLabel}
                         </span>
                       </div>
                       <p className="mt-1.5 font-mono text-xs text-zinc-400 break-all">
@@ -254,8 +265,14 @@ export function AdminDashboardClient({
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs text-zinc-400">
                     <span>
-                      {p.questionCount} questions · Game:{" "}
-                      {p.enabledGames.join(", ")}
+                      {p.photos.length > 0
+                        ? `${p.photos.length} memory photo${p.photos.length === 1 ? "" : "s"}`
+                        : "No photos (section hidden)"}{" "}
+                      · Music: {p.musicTrack}
+                      {catCount > 0 ? ` · ${catCount} cat dialogue(s)` : ""}
+                      {p.experienceContent?.contentSource
+                        ? ` · Source: ${p.experienceContent.contentSource}`
+                        : ""}
                     </span>
                     <div className="flex items-center gap-4">
                       <button

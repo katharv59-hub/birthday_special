@@ -14,17 +14,17 @@ export default function HomePage() {
         </div>
 
         <h1 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-white">
-          One reusable birthday engine. Endless personalized surprises.
+          Personal, playful birthday surprises made to feel special.
         </h1>
         <p className="mt-3 text-zinc-300 text-base leading-relaxed">
-          Every recipient gets a 2–3 minute interactive investigation tailored to
-          their habits, inside jokes, and personality—ending in a plot twist,
-          interactive cake, and sincere birthday wishes.
+          Every recipient opens a cute interactive invitation that blooms with
+          flowers, an animated cat surprise, optional shared photo memories,
+          an interactive candle-lit cake, and heartfelt birthday wishes.
         </p>
 
         <div className="mt-7 space-y-3">
           <p className="font-mono text-xs uppercase tracking-widest text-zinc-400">
-            Try Live Sample Profiles
+            Sample Experiences (Dev Mode)
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Link
@@ -35,7 +35,7 @@ export default function HomePage() {
                 /birthday/alex →
               </p>
               <p className="mt-1 text-xs text-zinc-300">
-                Rich profile · Roast Level 2 · Brain Cells game
+                Personalized message · Warm birthday chime
               </p>
             </Link>
 
@@ -47,7 +47,7 @@ export default function HomePage() {
                 /birthday/sam →
               </p>
               <p className="mt-1 text-xs text-zinc-300">
-                Minimal profile · Roast Level 1 · Dodge game
+                Minimal profile · Playful melody
               </p>
             </Link>
           </div>

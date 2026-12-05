@@ -1,18 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { MotionConfig } from "framer-motion";
 import type { PublicProfile } from "@/lib/schema/profile";
-import type { ExperienceStage } from "@/engine/types";
-import { selectQuestionsForProfile } from "@/engine/questions/selector";
+import { resolveRecipientExperience } from "@/lib/content/experienceContent";
 import {
   createInitialState,
   experienceReducer,
 } from "@/engine/machine";
-import { InvestigationShell } from "@/components/shared/InvestigationShell";
-import { StageIntro } from "@/components/stages/StageIntro";
-import { StageInterrogation } from "@/components/stages/StageInterrogation";
-import { StageMiniGame } from "@/components/stages/StageMiniGame";
-import { StagePlotTwist } from "@/components/stages/StagePlotTwist";
+import { StageWelcome } from "@/components/stages/StageWelcome";
 import { StageCelebration } from "@/components/stages/StageCelebration";
 import { soundEngine } from "@/lib/audio/soundEngine";
 
@@ -38,20 +34,15 @@ export function ExperiencePlayer({
     () => createInitialState(profile, candleCount, 0)
   );
 
+  const resolvedExperience = useMemo(
+    () => resolveRecipientExperience(profile),
+    [profile]
+  );
+
   const [passcodeInput, setPasscodeInput] = useState("");
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [verifyingPasscode, setVerifyingPasscode] = useState(false);
 
-  const questions = useMemo(
-    () => selectQuestionsForProfile(profile, state.seedOffset),
-    [profile, state.seedOffset]
-  );
-
-  const games = profile.enabledGames.length
-    ? profile.enabledGames
-    : (["brain-cells"] as const);
-
-  // Live unlock countdown if profile is scheduled for the future
   const [countdownText, setCountdownText] = useState<string>("");
   useEffect(() => {
     if (state.stage !== "LOCKED" || !profile.unlockAt) return;
@@ -91,158 +82,113 @@ export function ExperiencePlayer({
       });
       if (res.ok) {
         soundEngine.unlock();
-        soundEngine.play("stamp");
+        soundEngine.play("collect");
         dispatch({ type: "PASSCODE_SOLVED" });
       } else {
         soundEngine.play("bonk");
-        setPasscodeError("Incorrect clearance phrase. Try again.");
+        setPasscodeError(resolvedExperience.ui.passcodeError);
       }
     } catch {
-      setPasscodeError("Verification failed. Please try again.");
+      setPasscodeError(resolvedExperience.ui.passcodeError);
     } finally {
       setVerifyingPasscode(false);
     }
   };
 
-  const handleTwistFinish = useCallback(() => {
-    dispatch({ type: "FINISH_TWIST" });
+  const handleWelcomeContinue = useCallback(() => {
+    dispatch({ type: "ACCEPT_WELCOME" });
   }, []);
 
   if (state.stage === "CELEBRATION") {
     return (
-      <StageCelebration
-        profile={profile}
-        accessToken={accessToken}
-        candlesLit={state.candlesLit}
-        candlesExtinguished={state.candlesExtinguished}
-        suspicionScore={state.suspicion}
-        gameOutcome={state.gameResults[0]?.outcome}
-        onBlowCandle={(index) => dispatch({ type: "BLOW_CANDLE", index })}
-        onBlowAll={() => dispatch({ type: "BLOW_ALL_CANDLES" })}
-        onReplay={() => dispatch({ type: "REPLAY", candleCount })}
-      />
+      <MotionConfig reducedMotion="user">
+        <StageCelebration
+          profile={profile}
+          experience={resolvedExperience}
+          accessToken={accessToken}
+          candlesLit={state.candlesLit}
+          candlesExtinguished={state.candlesExtinguished}
+          suspicionScore={state.suspicion}
+          onBlowCandle={(index) => dispatch({ type: "BLOW_CANDLE", index })}
+          onBlowAll={() => dispatch({ type: "BLOW_ALL_CANDLES" })}
+          onReplay={() => dispatch({ type: "REPLAY", candleCount })}
+        />
+      </MotionConfig>
     );
   }
 
-  const stageLabels: Record<ExperienceStage, string> = {
-    LOCKED: "FILE SEALED // TIMED LOCK",
-    PASSCODE: "CLEARANCE CHECK // IDENTITY",
-    INTRO: "STAGE 01 // CASE OPENED",
-    INTERROGATION: "STAGE 02 // INTERROGATION",
-    MINI_GAME: "STAGE 03 // FIELD TEST",
-    PLOT_TWIST: "STAGE 04 // SYSTEM OVERRIDE",
-    CELEBRATION: "STAGE 05 // CELEBRATION",
-  };
+  if (state.stage === "LOCKED" || state.stage === "PASSCODE") {
+    const { ui } = resolvedExperience;
+    return (
+      <MotionConfig reducedMotion="user">
+        <div
+          className="min-h-[100dvh] w-full flex items-center justify-center px-4 py-10 text-stone-800"
+          style={{
+            backgroundColor: "#fff5f7",
+            backgroundImage:
+              "radial-gradient(circle at 20% 20%, rgba(251, 207, 232, 0.55), transparent 45%), radial-gradient(circle at 80% 80%, rgba(221, 214, 254, 0.5), transparent 50%)",
+          }}
+        >
+          {state.stage === "LOCKED" && (
+            <section className="w-full max-w-md rounded-[2rem] border-2 border-rose-200/80 bg-white/92 p-8 text-center shadow-xl space-y-4">
+              <p className="font-mono text-xs uppercase tracking-[0.22em] text-rose-500">
+                {ui.lockedEyebrow}
+              </p>
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900">
+                {profile.name}
+                {ui.lockedHeadingSuffix}
+              </h1>
+              <p className="font-mono text-4xl font-bold text-rose-500 tracking-wider py-2">
+                {countdownText || "--:--:--"}
+              </p>
+              <p className="text-sm text-stone-600">{ui.lockedSubtext}</p>
+            </section>
+          )}
+
+          {state.stage === "PASSCODE" && (
+            <section className="w-full max-w-md rounded-[2rem] border-2 border-rose-200/80 bg-white/92 p-6 sm:p-8 shadow-xl space-y-5 text-center">
+              <p className="font-mono text-xs uppercase tracking-[0.22em] text-rose-500">
+                {ui.passcodeEyebrow}
+              </p>
+              <h1 className="font-serif text-2xl font-bold text-stone-900">
+                {profile.passcodeQuestion || `${profile.name}?`}
+              </h1>
+              <form onSubmit={handlePasscodeSubmit} className="space-y-4">
+                <input
+                  type="text"
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  placeholder={ui.passcodePlaceholder}
+                  className="w-full rounded-2xl border-2 border-rose-200 bg-rose-50/40 px-4 py-3 text-stone-900 placeholder:text-stone-400 focus:border-rose-400 focus:outline-none"
+                />
+                {passcodeError && (
+                  <p className="font-mono text-xs text-rose-600">{passcodeError}</p>
+                )}
+                <button
+                  type="submit"
+                  disabled={verifyingPasscode}
+                  className="w-full min-h-[48px] rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-6 py-3 font-display font-bold text-white shadow-md hover:brightness-105 cursor-pointer"
+                >
+                  {verifyingPasscode ? ui.passcodeChecking : ui.passcodeButton}
+                </button>
+              </form>
+            </section>
+          )}
+        </div>
+      </MotionConfig>
+    );
+  }
 
   return (
-    <InvestigationShell
-      suspicion={state.suspicion}
-      stageLabel={
-        isPreview
-          ? `PREVIEW · ${stageLabels[state.stage]}`
-          : stageLabels[state.stage]
-      }
-      showMeter={
-        state.stage === "INTERROGATION" ||
-        state.stage === "MINI_GAME" ||
-        state.stage === "PLOT_TWIST"
-      }
-      allowSkip={profile.allowSkip || isPreview}
-      onSkip={() => dispatch({ type: "SKIP_TO_CELEBRATION" })}
-      theme={profile.theme}
-    >
-      {state.stage === "LOCKED" && (
-        <section className="rounded-2xl border border-white/10 bg-[#111520]/90 p-8 text-center shadow-2xl space-y-4">
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-amber-400">
-            TEMPORAL SEAL ACTIVE
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
-            Classified file for {profile.name} unlocks soon.
-          </h1>
-          <p className="font-mono text-4xl font-bold text-amber-300 tracking-wider py-2">
-            {countdownText || "--:--:--"}
-          </p>
-          <p className="text-sm text-zinc-400">
-            Come back when the countdown hits zero.
-          </p>
-        </section>
-      )}
-
-      {state.stage === "PASSCODE" && (
-        <section className="rounded-2xl border border-white/10 bg-[#111520]/90 p-6 sm:p-8 shadow-2xl space-y-5">
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-amber-400">
-            VERIFY SUBJECT IDENTITY
-          </p>
-          <h1 className="font-display text-2xl font-bold text-white">
-            {profile.passcodeQuestion || `Confirm you're actually ${profile.name}:`}
-          </h1>
-          <form onSubmit={handlePasscodeSubmit} className="space-y-4">
-            <input
-              type="text"
-              value={passcodeInput}
-              onChange={(e) => setPasscodeInput(e.target.value)}
-              placeholder="Enter your answer..."
-              className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
-            />
-            {passcodeError && (
-              <p className="font-mono text-xs text-rose-400">{passcodeError}</p>
-            )}
-            <button
-              type="submit"
-              disabled={verifyingPasscode}
-              className="w-full min-h-[48px] rounded-xl bg-amber-400 px-6 py-3 font-display font-bold text-zinc-950 hover:bg-amber-300 cursor-pointer"
-            >
-              {verifyingPasscode ? "Checking..." : "Unlock Case File"}
-            </button>
-          </form>
-        </section>
-      )}
-
-      {state.stage === "INTRO" && (
-        <StageIntro
-          profile={profile}
-          onStart={() => dispatch({ type: "START_INVESTIGATION" })}
-        />
-      )}
-
-      {state.stage === "INTERROGATION" && (
-        <StageInterrogation
-          questions={questions}
-          currentIndex={state.questionIndex}
-          showingReaction={state.showingReaction}
-          onAnswer={(answer) => dispatch({ type: "SUBMIT_ANSWER", answer })}
-          onNext={() =>
-            dispatch({
-              type: "NEXT_QUESTION",
-              totalQuestions: questions.length,
-            })
-          }
-        />
-      )}
-
-      {state.stage === "MINI_GAME" && (
-        <StageMiniGame
-          profile={profile}
-          gameId={games[state.gameIndex] ?? "brain-cells"}
-          gameNumber={state.gameIndex + 1}
-          totalGames={games.length}
-          callbacks={state.callbacks}
-          onComplete={(result) =>
-            dispatch({
-              type: "COMPLETE_GAME",
-              result,
-              totalGames: games.length,
-            })
-          }
-        />
-      )}
-
-      {state.stage === "PLOT_TWIST" && (
-        <StagePlotTwist
-          recipientName={profile.name}
-          onFinish={handleTwistFinish}
-        />
-      )}
-    </InvestigationShell>
+    <MotionConfig reducedMotion="user">
+      <StageWelcome
+        recipientName={profile.name}
+        experience={resolvedExperience}
+        allowSkip={profile.allowSkip || isPreview}
+        isPreview={isPreview}
+        onContinue={handleWelcomeContinue}
+        onSkipToCake={() => dispatch({ type: "SKIP_TO_CELEBRATION" })}
+      />
+    </MotionConfig>
   );
 }

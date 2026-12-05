@@ -4,12 +4,17 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import type { PublicProfile } from "@/lib/schema/profile";
+import {
+  resolveRecipientExperience,
+  type ResolvedRecipientExperience,
+} from "@/lib/content/experienceContent";
 import { BirthdayCake } from "@/components/cake/BirthdayCake";
 import { ConfettiOverlay } from "@/components/cake/ConfettiOverlay";
 import { soundEngine } from "@/lib/audio/soundEngine";
 
 interface StageCelebrationProps {
   profile: PublicProfile;
+  experience?: ResolvedRecipientExperience;
   accessToken?: string;
   candlesLit: boolean[];
   candlesExtinguished: boolean;
@@ -24,6 +29,7 @@ const REACTION_EMOJIS = ["🥳", "🥹", "😂", "❤️", "🎂"];
 
 export function StageCelebration({
   profile,
+  experience: providedExperience,
   accessToken,
   candlesLit,
   candlesExtinguished,
@@ -33,6 +39,8 @@ export function StageCelebration({
   onBlowAll,
   onReplay,
 }: StageCelebrationProps) {
+  const resolved = providedExperience ?? resolveRecipientExperience(profile);
+  const { ui, photos } = resolved;
   const muted = useSyncExternalStore(
     soundEngine.subscribe,
     soundEngine.getMutedSnapshot,
@@ -87,14 +95,14 @@ export function StageCelebration({
   // Optional local-only microphone blow detector
   const startMicBlow = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setMicStatus("Microphone unavailable here — tap the candles!");
+      setMicStatus(ui.micUnavailable);
       return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       setMicActive(true);
-      setMicStatus("Listening... blow gently toward your mic!");
+      setMicStatus(ui.micListening);
 
       const audioCtx = new AudioContext();
       const source = audioCtx.createMediaStreamSource(stream);
@@ -133,7 +141,7 @@ export function StageCelebration({
 
       requestAnimationFrame(check);
     } catch {
-      setMicStatus("Mic permission declined — tap any candle flame instead!");
+      setMicStatus(ui.micDeclined);
       setMicActive(false);
     }
   };
@@ -173,15 +181,15 @@ export function StageCelebration({
 
       <header className="mx-auto flex max-w-2xl items-center justify-between px-4 py-4">
         <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-rose-600/80">
-          BIRTHDAY PROTOCOL // ACTIVE
+          {ui.celebrationTopLabel}
         </span>
         <button
           type="button"
           onClick={handleToggleMute}
-          aria-label={muted ? "Unmute music" : "Mute music"}
+          aria-label={muted ? ui.soundOff : ui.musicOn}
           className="flex h-9 items-center gap-2 rounded-full border border-stone-300 bg-white/80 px-3.5 text-xs font-medium text-stone-700 shadow-sm hover:bg-white transition-colors cursor-pointer"
         >
-          <span>{muted ? "Sound Off" : "Music On"}</span>
+          <span>{muted ? ui.soundOff : ui.musicOn}</span>
         </button>
       </header>
 
@@ -193,20 +201,35 @@ export function StageCelebration({
           className="text-center"
         >
           <p className="font-mono text-xs uppercase tracking-[0.22em] text-amber-700">
-            {candlesExtinguished ? "WISH GRANTED" : "MAKE A WISH"}
+            {candlesExtinguished ? ui.wishGranted : ui.makeAWish}
           </p>
-          <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-bold tracking-tight text-stone-900">
-            Happy Birthday, {profile.name}
-            {profile.showAge && profile.age ? ` (${profile.age})` : ""}!
+          <h1 className="mt-2 font-serif text-4xl sm:text-5xl font-bold tracking-tight text-stone-900 break-words">
+            {resolved.cakeRevealTitle}
           </h1>
 
-          {!candlesExtinguished ? (
-            <p className="mt-3 text-base text-stone-600">
-              Tap each flame to blow out your candles ({remainingCandles} left)
+          {resolved.ageLine && resolved.agePlacement.cakeCelebration && (
+            <p
+              data-testid="age-cake"
+              className="mt-2.5 inline-block rounded-full border border-amber-200/90 bg-white/85 px-4 py-1 font-serif text-sm sm:text-base font-medium text-rose-600 shadow-xs"
+            >
+              {resolved.ageLine}
             </p>
+          )}
+
+          {!candlesExtinguished ? (
+            <div className="mt-3 space-y-1">
+              <p className="text-base text-stone-600">
+                {ui.tapCandlesHint(remainingCandles)}
+              </p>
+              {resolved.cakeRevealMessage && (
+                <p className="text-sm text-rose-600/90 font-medium">
+                  {resolved.cakeRevealMessage}
+                </p>
+              )}
+            </div>
           ) : (
             <p className="mt-3 text-base text-rose-600 font-medium">
-              All candles blown out — here&apos;s to your best year yet.
+              {ui.candlesOutMessage}
             </p>
           )}
         </motion.div>
@@ -231,7 +254,7 @@ export function StageCelebration({
                   onClick={handleBlowAll}
                   className="min-h-[44px] rounded-full bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-rose-500/20 hover:bg-rose-500 active:scale-[0.98] transition-all cursor-pointer"
                 >
-                  Blow Out Candles
+                  {ui.blowAllButton}
                 </button>
                 {!micActive && (
                   <button
@@ -239,7 +262,7 @@ export function StageCelebration({
                     onClick={startMicBlow}
                     className="min-h-[44px] rounded-full border border-stone-300 bg-white px-4 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50 transition-colors cursor-pointer"
                   >
-                    Use Mic to Blow
+                    {ui.useMicButton}
                   </button>
                 )}
               </div>
@@ -259,11 +282,21 @@ export function StageCelebration({
             className="mt-8 space-y-8"
           >
             <article className="rounded-3xl border border-amber-200/80 bg-white/95 p-7 sm:p-10 shadow-xl shadow-amber-900/5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-700 mb-4">
-                A NOTE FOR YOU
-              </p>
-              <div className="space-y-4 text-base sm:text-lg leading-relaxed text-stone-800 whitespace-pre-line">
-                {profile.birthdayMessage}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-700">
+                  {ui.noteEyebrow}
+                </p>
+                {resolved.ageLine && resolved.agePlacement.finalWishes && (
+                  <span
+                    data-testid="age-wishes"
+                    className="rounded-full border border-rose-200/90 bg-rose-50 px-3 py-0.5 font-serif text-xs font-medium text-rose-700"
+                  >
+                    {resolved.ageLine}
+                  </span>
+                )}
+              </div>
+              <div className="space-y-4 text-base sm:text-lg leading-relaxed text-stone-800 whitespace-pre-line break-words">
+                {resolved.birthdayWishes}
               </div>
               {profile.senderName && (
                 <p className="mt-6 font-serif text-lg italic text-rose-700">
@@ -272,32 +305,57 @@ export function StageCelebration({
               )}
             </article>
 
-            {/* Optional Photo Gallery */}
-            {profile.photos.length > 0 && (
+            {/* Optional Photo Gallery — hidden automatically when empty */}
+            {photos.length > 0 && (
               <section className="space-y-4">
-                <h2 className="font-serif text-2xl font-semibold text-stone-900 text-center">
-                  Moments Worth Keeping
-                </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {profile.photos.map((photo, idx) => (
-                    <figure
-                      key={`${photo.url}-${idx}`}
-                      className="overflow-hidden rounded-2xl border border-stone-200 bg-white p-3 shadow-sm"
-                    >
-                      <Image
-                        src={photo.url}
-                        alt={photo.caption || `Memory ${idx + 1}`}
-                        width={600}
-                        height={400}
-                        className="h-56 w-full rounded-xl object-cover"
-                      />
-                      {photo.caption && (
-                        <figcaption className="mt-2.5 text-center text-sm text-stone-600">
-                          {photo.caption}
-                        </figcaption>
-                      )}
-                    </figure>
-                  ))}
+                <div className="text-center space-y-1">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-rose-500">
+                    {ui.memoriesEyebrow}
+                  </p>
+                  <h2 className="font-serif text-2xl font-semibold text-stone-900">
+                    {resolved.memoriesHeading}
+                  </h2>
+                  {resolved.memoriesSubtitle && (
+                    <p className="text-sm text-stone-500">
+                      {resolved.memoriesSubtitle}
+                    </p>
+                  )}
+                </div>
+                <div
+                  className={`grid gap-5 ${
+                    photos.length === 1
+                      ? "grid-cols-1 max-w-md mx-auto"
+                      : "grid-cols-1 sm:grid-cols-2"
+                  }`}
+                >
+                  {photos.map((photo, idx) => {
+                    const tiltClass =
+                      idx % 2 === 0 ? "sm:-rotate-1 hover:rotate-0" : "sm:rotate-1 hover:rotate-0";
+                    return (
+                      <motion.figure
+                        key={`${photo.url.slice(0, 48)}-${idx}`}
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.45, delay: Math.min(idx * 0.08, 0.4) }}
+                        className={`overflow-hidden rounded-2xl border border-amber-200/80 bg-white p-3 pb-4 shadow-md shadow-amber-900/5 transition-transform duration-300 ${tiltClass}`}
+                      >
+                        <div className="overflow-hidden rounded-xl bg-rose-50/40">
+                          <Image
+                            src={photo.url}
+                            alt={photo.caption || `Memory ${idx + 1}`}
+                            width={600}
+                            height={440}
+                            className="h-56 sm:h-60 w-full object-cover"
+                          />
+                        </div>
+                        {photo.caption && (
+                          <figcaption className="mt-3 text-center font-serif text-sm italic text-stone-600 px-1">
+                            {photo.caption}
+                          </figcaption>
+                        )}
+                      </motion.figure>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -307,17 +365,17 @@ export function StageCelebration({
               {reactionSent ? (
                 <div className="text-center py-2">
                   <p className="font-medium text-stone-800">
-                    Reaction saved! {selectedEmoji}
+                    {ui.reactionSavedTitle} {selectedEmoji}
                   </p>
                   <p className="text-xs text-stone-500 mt-1">
-                    Sent back to {profile.senderName || "the creator"}.
+                    {ui.reactionSavedSubPrefix} {profile.senderName || "the creator"}.
                   </p>
                 </div>
               ) : (
                 <form onSubmit={handleSendReaction} className="space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-stone-800">
-                      Send a quick reaction back
+                      {ui.reactionPrompt}
                     </p>
                     <div className="flex gap-1.5">
                       {REACTION_EMOJIS.map((em) => (
@@ -342,7 +400,7 @@ export function StageCelebration({
                       maxLength={300}
                       value={reactionNote}
                       onChange={(e) => setReactionNote(e.target.value)}
-                      placeholder="Write a quick reply (optional)..."
+                      placeholder={ui.reactionPlaceholder}
                       className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-rose-500 focus:outline-none"
                     />
                     <button
@@ -350,7 +408,7 @@ export function StageCelebration({
                       disabled={sendingReaction}
                       className="min-h-[42px] rounded-xl bg-stone-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-60 cursor-pointer"
                     >
-                      {sendingReaction ? "Sending..." : "Send"}
+                      {sendingReaction ? ui.reactionSending : ui.reactionSend}
                     </button>
                   </div>
                 </form>
@@ -364,7 +422,7 @@ export function StageCelebration({
                 onClick={onReplay}
                 className="rounded-full border border-stone-300 bg-white px-6 py-2.5 text-sm font-medium text-stone-700 hover:bg-stone-50 transition-colors cursor-pointer"
               >
-                Replay Investigation
+                {ui.replayButton}
               </button>
             </div>
           </motion.div>

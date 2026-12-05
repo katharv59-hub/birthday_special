@@ -21,7 +21,7 @@ export async function generateMetadata({
 }: BirthdayPageProps): Promise<Metadata> {
   const { slug } = await params;
   return {
-    title: `Case File // ${slug.toUpperCase()}`,
+    title: `A Special Birthday Surprise (${slug}) 💗`,
     robots: { index: false, follow: false },
   };
 }
@@ -48,21 +48,28 @@ export default async function BirthdayPage({
 
   if (storageUnavailable) {
     return (
-      <div className="bg-dossier-grid min-h-[100dvh] flex items-center justify-center px-4 text-zinc-100">
-        <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-[#111520]/90 p-8 text-center shadow-2xl space-y-4">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-amber-400">
+      <div
+        className="min-h-[100dvh] flex items-center justify-center px-4 text-stone-800"
+        style={{
+          backgroundColor: "#fff5f7",
+          backgroundImage:
+            "radial-gradient(circle at 20% 20%, rgba(251, 207, 232, 0.45), transparent 45%), radial-gradient(circle at 80% 80%, rgba(221, 214, 254, 0.45), transparent 50%)",
+        }}
+      >
+        <div className="w-full max-w-md rounded-3xl border-2 border-rose-200/80 bg-white/90 p-8 text-center shadow-xl space-y-4">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-rose-500">
             503 // TEMPORARILY UNAVAILABLE
           </p>
-          <h1 className="font-display text-2xl font-bold text-white">
-            Case file service unavailable
+          <h1 className="font-serif text-2xl font-bold text-stone-900">
+            Surprise temporarily unavailable
           </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed">
-            This birthday experience is temporarily unavailable while storage is
+          <p className="text-sm text-stone-600 leading-relaxed">
+            This birthday surprise is temporarily unavailable while storage is
             being configured. Please try again later.
           </p>
           <Link
             href="/"
-            className="inline-block rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 font-mono text-xs text-zinc-200 hover:bg-white/10 transition-colors"
+            className="inline-block rounded-full border border-rose-200 bg-rose-50 px-5 py-2.5 font-mono text-xs text-rose-700 hover:bg-rose-100 transition-colors"
           >
             Return Home
           </Link>
@@ -83,21 +90,28 @@ export default async function BirthdayPage({
 
   if (!profile || !statusValid || !tokenValid) {
     return (
-      <div className="bg-dossier-grid min-h-[100dvh] flex items-center justify-center px-4 text-zinc-100">
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111520]/90 p-8 text-center shadow-2xl space-y-4">
-          <p className="font-mono text-xs uppercase tracking-[0.2em] text-rose-400">
-            ERROR 404 // ACCESS DENIED
+      <div
+        className="min-h-[100dvh] flex items-center justify-center px-4 text-stone-800"
+        style={{
+          backgroundColor: "#fff5f7",
+          backgroundImage:
+            "radial-gradient(circle at 20% 20%, rgba(251, 207, 232, 0.45), transparent 45%), radial-gradient(circle at 80% 80%, rgba(221, 214, 254, 0.45), transparent 50%)",
+        }}
+      >
+        <div className="w-full max-w-md rounded-3xl border-2 border-rose-200/80 bg-white/90 p-8 text-center shadow-xl space-y-4">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-rose-500">
+            404 // LINK NOT FOUND
           </p>
-          <h1 className="font-display text-2xl font-bold text-white">
-            Case file not found
+          <h1 className="font-serif text-2xl font-bold text-stone-900">
+            Birthday surprise not found
           </h1>
-          <p className="text-sm text-zinc-400 leading-relaxed">
-            This link may be incomplete, expired, or missing its access token.
+          <p className="text-sm text-stone-600 leading-relaxed">
+            This link may be incomplete, expired, or missing its invite token.
             Double-check the exact URL shared with you.
           </p>
           <Link
             href="/"
-            className="inline-block rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 font-mono text-xs text-zinc-200 hover:bg-white/10 transition-colors"
+            className="inline-block rounded-full border border-rose-200 bg-rose-50 px-5 py-2.5 font-mono text-xs text-rose-700 hover:bg-rose-100 transition-colors"
           >
             Return Home
           </Link>

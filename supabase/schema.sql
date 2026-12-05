@@ -75,7 +75,7 @@ begin
   on conflict (key) do update
     set count = case
       when public.birthday_rate_limits.reset_at <= v_now then 1
-      else pg_catalog.least(public.birthday_rate_limits.count + 1, p_limit + 1)
+      else LEAST(public.birthday_rate_limits.count + 1, p_limit + 1)
     end,
     reset_at = case
       when public.birthday_rate_limits.reset_at <= v_now then v_reset

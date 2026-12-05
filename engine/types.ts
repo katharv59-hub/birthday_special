@@ -95,10 +95,7 @@ export interface GameResult {
 export type ExperienceStage =
   | "LOCKED"
   | "PASSCODE"
-  | "INTRO"
-  | "INTERROGATION"
-  | "MINI_GAME"
-  | "PLOT_TWIST"
+  | "WELCOME"
   | "CELEBRATION";
 
 export interface AnswerRecord {

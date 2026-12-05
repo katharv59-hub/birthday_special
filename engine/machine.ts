@@ -1,18 +1,10 @@
 import type { PublicProfile } from "@/lib/schema/profile";
-import type {
-  AnswerRecord,
-  ExperienceState,
-  GameResult,
-} from "@/engine/types";
+import type { ExperienceState } from "@/engine/types";
 
 export type ExperienceAction =
   | { type: "UNLOCK_TIME" }
   | { type: "PASSCODE_SOLVED" }
-  | { type: "START_INVESTIGATION" }
-  | { type: "SUBMIT_ANSWER"; answer: AnswerRecord }
-  | { type: "NEXT_QUESTION"; totalQuestions: number }
-  | { type: "COMPLETE_GAME"; result: GameResult; totalGames: number }
-  | { type: "FINISH_TWIST" }
+  | { type: "ACCEPT_WELCOME" }
   | { type: "BLOW_CANDLE"; index: number }
   | { type: "BLOW_ALL_CANDLES" }
   | { type: "SKIP_TO_CELEBRATION" }
@@ -28,7 +20,7 @@ export function getInitialStage(profile: PublicProfile): ExperienceState["stage"
   if (profile.hasPasscode) {
     return "PASSCODE";
   }
-  return "INTRO";
+  return "WELCOME";
 }
 
 export function createInitialState(
@@ -41,7 +33,7 @@ export function createInitialState(
     questionIndex: 0,
     answers: [],
     showingReaction: null,
-    suspicion: 18,
+    suspicion: 0,
     callbacks: {},
     gameIndex: 0,
     gameResults: [],
@@ -57,77 +49,13 @@ export function experienceReducer(
 ): ExperienceState {
   switch (action.type) {
     case "UNLOCK_TIME":
-      return { ...state, stage: "INTRO" };
+      return { ...state, stage: "WELCOME" };
 
     case "PASSCODE_SOLVED":
-      return { ...state, stage: "INTRO" };
+      return { ...state, stage: "WELCOME" };
 
-    case "START_INVESTIGATION":
-      return {
-        ...state,
-        stage: "INTERROGATION",
-        questionIndex: 0,
-        showingReaction: null,
-      };
-
-    case "SUBMIT_ANSWER": {
-      const nextSuspicion = Math.max(
-        5,
-        Math.min(99, state.suspicion + action.answer.suspicionDelta)
-      );
-      const nextCallbacks = { ...state.callbacks };
-      if (action.answer.callbackId && action.answer.callbackValue) {
-        nextCallbacks[action.answer.callbackId] = action.answer.callbackValue;
-      }
-      return {
-        ...state,
-        suspicion: nextSuspicion,
-        answers: [...state.answers, action.answer],
-        showingReaction: action.answer,
-        callbacks: nextCallbacks,
-      };
-    }
-
-    case "NEXT_QUESTION": {
-      const nextIdx = state.questionIndex + 1;
-      if (nextIdx >= action.totalQuestions) {
-        return {
-          ...state,
-          showingReaction: null,
-          stage: "MINI_GAME",
-          gameIndex: 0,
-        };
-      }
-      return {
-        ...state,
-        questionIndex: nextIdx,
-        showingReaction: null,
-      };
-    }
-
-    case "COMPLETE_GAME": {
-      const nextResults = [...state.gameResults, action.result];
-      const nextGameIdx = state.gameIndex + 1;
-      if (nextGameIdx >= action.totalGames) {
-        return {
-          ...state,
-          gameResults: nextResults,
-          suspicion: 100,
-          stage: "PLOT_TWIST",
-        };
-      }
-      return {
-        ...state,
-        gameResults: nextResults,
-        gameIndex: nextGameIdx,
-      };
-    }
-
-    case "FINISH_TWIST":
-      return {
-        ...state,
-        stage: "CELEBRATION",
-      };
+    case "ACCEPT_WELCOME":
+      return { ...state, stage: "CELEBRATION" };
 
     case "BLOW_CANDLE": {
       const updated = state.candlesLit.map((lit, i) =>
@@ -156,11 +84,11 @@ export function experienceReducer(
 
     case "REPLAY":
       return {
-        stage: "INTRO",
+        stage: "WELCOME",
         questionIndex: 0,
         answers: [],
         showingReaction: null,
-        suspicion: 18,
+        suspicion: 0,
         callbacks: {},
         gameIndex: 0,
         gameResults: [],

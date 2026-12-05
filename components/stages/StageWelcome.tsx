@@ -3,14 +3,23 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { soundEngine } from "@/lib/audio/soundEngine";
+import { MemeCatSticker } from "@/components/cats/MemeCatSticker";
+import { resolveContextualCatSticker } from "@/lib/cats/memeCats";
 import type { ResolvedRecipientExperience } from "@/lib/content/experienceContent";
-import type { ExperienceMood, MixedMoodWeights } from "@/lib/schema/profile";
+import {
+  resolveCatConfig,
+  type CatConfig,
+  type ExperienceMood,
+  type MixedMoodWeights,
+} from "@/lib/schema/profile";
 
 interface StageWelcomeProps {
   recipientName: string;
   experience: ResolvedRecipientExperience;
+  catConfig?: CatConfig;
   allowSkip?: boolean;
   isPreview?: boolean;
+  onStartMusic?: () => void;
   onContinue: () => void;
   onSkipToCake?: () => void;
 }
@@ -60,11 +69,11 @@ function resolveMoodMotion(
         buttonGlow: "shadow-lg shadow-amber-400/40",
         popDurationMs: 620,
         yesPopAnimate: {
-          scaleX: [1, 1.32, 0.86, 1.4, 0.25],
-          scaleY: [1, 0.82, 1.24, 1.34, 0.25],
+          scaleX: [1, 1.24, 0.9, 1.28, 0.25],
+          scaleY: [1, 0.86, 1.2, 1.28, 0.25],
           rotate: [0, -4, 4, -2, 0],
         },
-        noGrowScales: [1, 1.08, 1.16, 1.24, 1.32, 1.38],
+        noGrowScales: [1, 1.05, 1.1, 1.15, 1.18, 1.2],
         showPopBurst: true,
         showSoftGlowAura: false,
         popBurstLabel: "POP! 🎉",
@@ -533,180 +542,6 @@ function BloomingFlower({
   );
 }
 
-function MemeCat({ mood }: { mood: "curious" | "pleading" | "mean" | "happy" }) {
-  return (
-    <svg
-      viewBox="0 0 240 205"
-      className="h-40 w-44 sm:h-48 sm:w-52 drop-shadow-md select-none"
-      role="img"
-      aria-label={
-        mood === "happy"
-          ? "Cute happy meme cat cheering with pink blush cheeks and a tiny heart"
-          : mood === "curious"
-            ? "Cute peeking cartoon cat holding a pastel birthday envelope"
-            : "Cute expressive cartoon cat reacting playfully"
-      }
-    >
-      <path
-        d={
-          mood === "happy"
-            ? "M176 150 C212 142, 222 104, 202 88"
-            : "M174 156 C206 156, 214 134, 200 120"
-        }
-        fill="none"
-        stroke="#fff3e6"
-        strokeWidth="14"
-        strokeLinecap="round"
-      />
-      <path
-        d={
-          mood === "happy"
-            ? "M176 150 C212 142, 222 104, 202 88"
-            : "M174 156 C206 156, 214 134, 200 120"
-        }
-        fill="none"
-        stroke="#4a3728"
-        strokeWidth="3.8"
-        strokeLinecap="round"
-      />
-
-      <path
-        d="M64 72 L52 24 L98 50 Z"
-        fill="#fffbf7"
-        stroke="#4a3728"
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      <path d="M68 62 L61 36 L88 50 Z" fill="#fda4af" opacity="0.85" />
-      <path
-        d="M176 72 L188 24 L142 50 Z"
-        fill="#fffbf7"
-        stroke="#4a3728"
-        strokeWidth="4"
-        strokeLinejoin="round"
-      />
-      <path d="M172 62 L179 36 L152 50 Z" fill="#fda4af" opacity="0.85" />
-
-      <ellipse
-        cx="120"
-        cy="148"
-        rx="62"
-        ry="42"
-        fill="#fffbf7"
-        stroke="#4a3728"
-        strokeWidth="4"
-      />
-      <ellipse
-        cx="120"
-        cy="92"
-        rx="68"
-        ry="54"
-        fill="#fffbf7"
-        stroke="#4a3728"
-        strokeWidth="4"
-      />
-
-      <path
-        d="M138 42 C164 48, 178 64, 182 80 C164 82, 146 68, 138 42 Z"
-        fill="#fed7aa"
-        opacity="0.85"
-      />
-      <path
-        d="M114 42 V54 M126 42 V52"
-        stroke="#e7c6a5"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-
-      <ellipse cx="76" cy="104" rx="12" ry="7" fill="#fda4af" opacity="0.72" />
-      <ellipse cx="164" cy="104" rx="12" ry="7" fill="#fda4af" opacity="0.72" />
-
-      <g stroke="#4a3728" strokeWidth="2.5" strokeLinecap="round" opacity="0.78">
-        <line x1="36" y1="92" x2="58" y2="96" />
-        <line x1="34" y1="104" x2="58" y2="103" />
-        <line x1="204" y1="92" x2="182" y2="96" />
-        <line x1="206" y1="104" x2="182" y2="103" />
-      </g>
-
-      {mood === "curious" && (
-        <g>
-          <circle cx="92" cy="86" r="12" fill="#23160f" />
-          <circle cx="87.5" cy="81" r="4.5" fill="#ffffff" />
-          <circle cx="96" cy="90" r="2" fill="#ffffff" />
-          <circle cx="148" cy="86" r="12" fill="#23160f" />
-          <circle cx="143.5" cy="81" r="4.5" fill="#ffffff" />
-          <circle cx="152" cy="90" r="2" fill="#ffffff" />
-        </g>
-      )}
-
-      {mood === "pleading" && (
-        <g>
-          <circle cx="92" cy="87" r="15" fill="#1e130c" />
-          <circle cx="86" cy="80" r="6" fill="#ffffff" />
-          <circle cx="98" cy="92" r="2.8" fill="#ffffff" />
-          <ellipse cx="92" cy="99" rx="8" ry="3" fill="#93c5fd" opacity="0.85" />
-          <circle cx="148" cy="87" r="15" fill="#1e130c" />
-          <circle cx="142" cy="80" r="6" fill="#ffffff" />
-          <circle cx="154" cy="92" r="2.8" fill="#ffffff" />
-          <ellipse cx="148" cy="99" rx="8" ry="3" fill="#93c5fd" opacity="0.85" />
-          <path d="M76 68 Q87 63 98 69" fill="none" stroke="#4a3728" strokeWidth="3.2" strokeLinecap="round" />
-          <path d="M164 68 Q153 63 142 69" fill="none" stroke="#4a3728" strokeWidth="3.2" strokeLinecap="round" />
-        </g>
-      )}
-
-      {mood === "mean" && (
-        <g>
-          <ellipse cx="92" cy="88" rx="12" ry="10" fill="#1e130c" />
-          <circle cx="88" cy="84" r="3.8" fill="#ffffff" />
-          <ellipse cx="148" cy="88" rx="12" ry="10" fill="#1e130c" />
-          <circle cx="144" cy="84" r="3.8" fill="#ffffff" />
-          <path d="M74 71 L104 79" stroke="#4a3728" strokeWidth="4" strokeLinecap="round" />
-          <path d="M166 71 L136 79" stroke="#4a3728" strokeWidth="4" strokeLinecap="round" />
-        </g>
-      )}
-
-      {mood === "happy" && (
-        <g>
-          <path d="M78 88 Q92 70 106 88" fill="none" stroke="#2b1d14" strokeWidth="5" strokeLinecap="round" />
-          <path d="M134 88 Q148 70 162 88" fill="none" stroke="#2b1d14" strokeWidth="5" strokeLinecap="round" />
-          <path d="M58 64 L61 70 L67 73 L61 76 L58 82 L55 76 L49 73 L55 70 Z" fill="#fbbf24" />
-          <path d="M184 56 L186 61 L191 63 L186 65 L184 70 L182 65 L177 63 L182 61 Z" fill="#fb7185" />
-        </g>
-      )}
-
-      <polygon points="116,99 124,99 120,104" fill="#fb7185" />
-      {mood === "pleading" || mood === "mean" ? (
-        <path d="M108 112 Q120 104 132 112" fill="none" stroke="#4a3728" strokeWidth="3.2" strokeLinecap="round" />
-      ) : mood === "happy" ? (
-        <g>
-          <path d="M107 107 Q113 115 120 107 Q127 115 133 107" fill="none" stroke="#4a3728" strokeWidth="3.2" strokeLinecap="round" />
-          <path d="M114 112 Q120 123 126 112 Z" fill="#fb7185" />
-        </g>
-      ) : (
-        <path d="M108 108 Q114 115 120 108 Q126 115 132 108" fill="none" stroke="#4a3728" strokeWidth="3.2" strokeLinecap="round" />
-      )}
-
-      {mood === "happy" ? (
-        <g>
-          <ellipse cx="66" cy="134" rx="15" ry="11" transform="rotate(-26 66 134)" fill="#fffbf7" stroke="#4a3728" strokeWidth="3.6" />
-          <ellipse cx="174" cy="134" rx="15" ry="11" transform="rotate(26 174 134)" fill="#fffbf7" stroke="#4a3728" strokeWidth="3.6" />
-          <circle cx="64" cy="134" r="3.5" fill="#fda4af" />
-          <circle cx="176" cy="134" r="3.5" fill="#fda4af" />
-          <path d="M120 156 C120 149, 108 145, 105 153 C102 162, 120 172, 120 172 C120 172, 138 162, 135 153 C132 145, 120 149, 120 156 Z" fill="#f43f5e" />
-        </g>
-      ) : (
-        <g>
-          <rect x="84" y="148" width="72" height="36" rx="7" fill="#ffe4e6" stroke="#4a3728" strokeWidth="3.2" />
-          <path d="M86 150 L120 170 L154 150" fill="none" stroke="#fb7185" strokeWidth="2.8" />
-          <circle cx="120" cy="168" r="5" fill="#f43f5e" />
-          <ellipse cx="80" cy="148" rx="13" ry="10" fill="#fffbf7" stroke="#4a3728" strokeWidth="3.5" />
-          <ellipse cx="160" cy="148" rx="13" ry="10" fill="#fffbf7" stroke="#4a3728" strokeWidth="3.5" />
-        </g>
-      )}
-    </svg>
-  );
-}
-
 const MOOD_BACKDROPS: Record<ExperienceMood, { bg: string; img: string }> = {
   cute: {
     bg: "#fff5f7",
@@ -733,11 +568,17 @@ const MOOD_BACKDROPS: Record<ExperienceMood, { bg: string; img: string }> = {
 export function StageWelcome({
   recipientName,
   experience,
+  catConfig: providedCatConfig,
   allowSkip = false,
   isPreview = false,
+  onStartMusic,
   onContinue,
   onSkipToCake,
 }: StageWelcomeProps) {
+  const catConfig = useMemo(
+    () => resolveCatConfig({ catConfig: providedCatConfig }),
+    [providedCatConfig]
+  );
   const reduceMotion = Boolean(useReducedMotion());
   const muted = useSyncExternalStore(
     soundEngine.subscribe,
@@ -794,12 +635,16 @@ export function StageWelcome({
 
   const handleToggleMute = () => {
     soundEngine.unlock();
-    soundEngine.toggleMute();
+    const nextMuted = soundEngine.toggleMute();
+    if (!nextMuted) {
+      onStartMusic?.();
+    }
   };
 
   const handleNoClick = () => {
     if (phase !== "prompt") return;
     soundEngine.unlock();
+    onStartMusic?.();
     soundEngine.play("bonk");
     setNoClicks((c) => c + 1);
   };
@@ -807,6 +652,7 @@ export function StageWelcome({
   const handleYesClick = () => {
     if (phase !== "prompt") return;
     soundEngine.unlock();
+    onStartMusic?.();
     soundEngine.play("celebrate");
     setBubbleIndex(0);
     setPhase("yesPop");
@@ -819,22 +665,48 @@ export function StageWelcome({
       : noClickMessages[Math.min(noClickMessages.length - 1, noClicks - 1)] ??
         experience.openingQuestion;
 
-  const catMood =
-    phase !== "prompt"
-      ? "happy"
-      : clampedNo === 0
-        ? "curious"
-        : clampedNo >= 4
-          ? "mean"
-          : "pleading";
+  const openingStickerExpression = useMemo(
+    () =>
+      resolveContextualCatSticker({
+        catConfig,
+        mood,
+        mixedMoodWeights,
+        stage: phase === "yesPop" ? "yesPop" : "opening",
+        noClicks,
+        dialogueText:
+          phase === "yesPop" ? experience.yesReactionMessage : activeNoMessage,
+      }),
+    [
+      activeNoMessage,
+      catConfig,
+      experience.yesReactionMessage,
+      mixedMoodWeights,
+      mood,
+      noClicks,
+      phase,
+    ]
+  );
+
+  const surpriseStickerExpression = useMemo(
+    () =>
+      resolveContextualCatSticker({
+        catConfig,
+        mood,
+        mixedMoodWeights,
+        stage: "catShow",
+        bubbleIndex,
+        dialogueText: catDialogues[bubbleIndex] ?? catDialogues[0],
+      }),
+    [bubbleIndex, catConfig, catDialogues, mixedMoodWeights, mood]
+  );
 
   const yesButtonClasses = [
     "px-7 py-3.5 text-base sm:text-lg min-h-[48px]",
     "px-8 py-4 text-lg sm:text-xl min-h-[54px]",
     "px-9 py-4 text-xl sm:text-2xl min-h-[60px]",
     "px-10 py-5 text-2xl sm:text-[26px] min-h-[66px]",
-    "px-11 py-5 text-2xl sm:text-3xl min-h-[74px] w-full sm:w-auto sm:min-w-[260px]",
-    "w-full sm:w-[82%] py-6 text-2xl sm:text-3xl min-h-[82px]",
+    "px-10 py-5 text-2xl sm:text-3xl min-h-[72px] max-w-[88%] sm:w-auto sm:min-w-[260px]",
+    "w-[88%] sm:w-[82%] py-5 sm:py-6 text-2xl sm:text-3xl min-h-[78px]",
   ][clampedNo];
 
   const noScaleValues = [1, 0.9, 0.82, 0.74, 0.66, 0.58];
@@ -872,22 +744,22 @@ export function StageWelcome({
             <BloomingFlower key={fl.id} flower={fl} reduceMotion={reduceMotion} />
           ))}
 
-      <header className="relative z-20 mx-auto flex w-full max-w-2xl items-center justify-between gap-2 px-4 py-4">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-white/80 px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.14em] text-rose-500 shadow-xs backdrop-blur-sm">
+      <header className="relative z-20 mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 px-3.5 py-3.5 sm:px-4 sm:py-4">
+        <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full border border-rose-200/80 bg-white/80 px-3 py-1 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.12em] sm:tracking-[0.14em] text-rose-500 shadow-xs backdrop-blur-sm">
           <span>{mood === "romantic" ? "💗" : mood === "funny" ? "😹" : "🌸"}</span>
-          <span className="truncate max-w-[180px] sm:max-w-none">
+          <span className="truncate max-w-[125px] sm:max-w-[260px]">
             {isPreview
               ? `PREVIEW · ${ui.badgeFor} ${recipientName.toUpperCase()}`
               : `${ui.badgeFor} ${recipientName.toUpperCase()}`}
           </span>
         </span>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {allowSkip && onSkipToCake && (
             <button
               type="button"
               onClick={onSkipToCake}
-              className="rounded-full border border-rose-200 bg-white/85 px-3 py-1.5 font-mono text-[11px] text-stone-600 hover:bg-white transition-colors cursor-pointer"
+              className="min-h-[38px] rounded-full border border-rose-200 bg-white/85 px-2.5 sm:px-3 py-1.5 font-mono text-[11px] text-stone-600 hover:bg-white transition-colors cursor-pointer"
             >
               {ui.skipToCake}
             </button>
@@ -896,14 +768,14 @@ export function StageWelcome({
             type="button"
             onClick={handleToggleMute}
             aria-label={muted ? ui.soundOff : ui.soundOn}
-            className="flex h-9 items-center gap-1.5 rounded-full border border-rose-200 bg-white/85 px-3.5 text-xs font-medium text-stone-700 shadow-xs hover:bg-white transition-colors cursor-pointer"
+            className="flex min-h-[38px] sm:h-9 items-center gap-1.5 rounded-full border border-rose-200 bg-white/85 px-3 sm:px-3.5 text-xs font-medium text-stone-700 shadow-xs hover:bg-white transition-colors cursor-pointer"
           >
             <span>{muted ? ui.soundOff : ui.soundOn}</span>
           </button>
         </div>
       </header>
 
-      <main className="relative z-20 mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-4 pb-10 pt-2">
+      <main className="relative z-20 mx-auto flex w-full max-w-xl flex-1 items-center justify-center px-3.5 sm:px-4 pb-10 pt-2">
         <AnimatePresence mode="wait">
           {phase !== "catShow" ? (
             <motion.section
@@ -912,17 +784,13 @@ export function StageWelcome({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94, y: -12 }}
               transition={{ duration: reduceMotion ? 0.2 : 0.35 }}
-              className="relative w-full rounded-[2rem] border-2 border-rose-200/80 bg-white/92 p-6 sm:p-10 text-center shadow-xl shadow-rose-200/45 backdrop-blur-md"
+              className="relative w-full overflow-hidden rounded-[2rem] border-2 border-rose-200/80 bg-white/92 p-5 sm:p-10 text-center shadow-xl shadow-rose-200/45 backdrop-blur-md"
             >
-              <motion.div
-                key={catMood}
-                initial={reduceMotion ? { opacity: 0.9 } : { scale: 0.94, y: 4 }}
-                animate={{ scale: 1, y: 0 }}
-                transition={{ duration: 0.22 }}
-                className="flex justify-center"
-              >
-                <MemeCat mood={catMood} />
-              </motion.div>
+              {catConfig.enabled ? (
+                <div className="flex justify-center">
+                  <MemeCatSticker expression={openingStickerExpression} size="hero" />
+                </div>
+              ) : null}
 
               <h1 className="mt-2 font-serif text-2xl sm:text-4xl font-bold tracking-tight text-stone-900 leading-snug break-words">
                 {experience.openingHeadline}
@@ -1033,7 +901,7 @@ export function StageWelcome({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: reduceMotion ? 0.2 : 0.45 }}
-              className="relative w-full rounded-[2rem] border-2 border-rose-200/90 bg-white/94 p-6 sm:p-10 text-center shadow-2xl shadow-rose-200/50 backdrop-blur-md"
+              className="relative w-full overflow-hidden rounded-[2rem] border-2 border-rose-200/90 bg-white/94 p-5 sm:p-10 text-center shadow-2xl shadow-rose-200/50 backdrop-blur-md"
             >
               <div className="min-h-[96px] flex items-center justify-center mb-4">
                 <AnimatePresence mode="wait">
@@ -1066,26 +934,28 @@ export function StageWelcome({
                 </AnimatePresence>
               </div>
 
-              <motion.div
-                initial={
-                  reduceMotion
-                    ? { opacity: 0 }
-                    : moodMotion.effectiveStyle === "funny"
-                      ? { opacity: 0, y: 30, scale: 0.72, rotate: -8 }
-                      : { opacity: 0, y: 24, scale: 0.85 }
-                }
-                animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
-                transition={
-                  reduceMotion
-                    ? { duration: 0.2 }
-                    : moodMotion.effectiveStyle === "emotional"
-                      ? { delay: 0.08, duration: 0.55, ease: "easeOut" }
-                      : { delay: 0.08, type: "spring", stiffness: 200, damping: 15 }
-                }
-                className="flex justify-center"
-              >
-                <MemeCat mood="happy" />
-              </motion.div>
+              {catConfig.enabled ? (
+                <motion.div
+                  initial={
+                    reduceMotion
+                      ? { opacity: 0 }
+                      : moodMotion.effectiveStyle === "funny"
+                        ? { opacity: 0, y: 30, scale: 0.72, rotate: -8 }
+                        : { opacity: 0, y: 24, scale: 0.85 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
+                  transition={
+                    reduceMotion
+                      ? { duration: 0.2 }
+                      : moodMotion.effectiveStyle === "emotional"
+                        ? { delay: 0.08, duration: 0.55, ease: "easeOut" }
+                        : { delay: 0.08, type: "spring", stiffness: 200, damping: 15 }
+                  }
+                  className="flex justify-center"
+                >
+                  <MemeCatSticker expression={surpriseStickerExpression} size="hero" />
+                </motion.div>
+              ) : null}
 
               {experience.moodHighlight && (
                 <p className="mt-2 mx-auto max-w-md text-sm font-medium text-stone-600 leading-relaxed break-words">

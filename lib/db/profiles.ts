@@ -184,11 +184,23 @@ export async function saveProfile(
 ): Promise<BirthdayProfile> {
   const mode = assertStorageConfigured();
   const now = new Date().toISOString();
-  const profile = BirthdayProfileSchema.parse({
+  const parsed = BirthdayProfileSchema.parse({
     ...profileInput,
     updatedAt: now,
     createdAt: profileInput.createdAt || now,
   });
+  const profile: BirthdayProfile = parsed.musicConfig?.customTrack
+    ? {
+        ...parsed,
+        musicConfig: {
+          ...parsed.musicConfig,
+          customTrack: {
+            ...parsed.musicConfig.customTrack,
+            playbackUrl: undefined,
+          },
+        },
+      }
+    : parsed;
 
   if (mode === "supabase") {
     const sb = getSupabaseAdmin();

@@ -6,6 +6,7 @@ import {
   type BirthdayProfile,
 } from "@/lib/schema/profile";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
+import { hydrateProfileAudio } from "@/lib/audio/audioStorage";
 import { safeTokenMatch } from "@/lib/security/tokens";
 import { ExperiencePlayer } from "@/components/ExperiencePlayer";
 
@@ -120,7 +121,8 @@ export default async function BirthdayPage({
     );
   }
 
-  const publicProfile = sanitizeProfileForPublic(profile);
+  const hydratedProfile = await hydrateProfileAudio(profile);
+  const publicProfile = sanitizeProfileForPublic(hydratedProfile);
   const urlToken = typeof t === "string" ? t : undefined;
   return (
     <ExperiencePlayer

@@ -168,6 +168,76 @@ export const ExperienceContentSchema = z.object({
 });
 export type ExperienceContent = z.infer<typeof ExperienceContentSchema>;
 
+export const CustomAudioTrackSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(1).max(100),
+  artist: z.string().trim().max(80).default("Custom Upload"),
+  fileName: z.string().trim().min(1).max(160),
+  mimeType: z.string().trim().min(1).max(80),
+  sizeBytes: z.number().int().min(1).max(15_000_000),
+  durationSeconds: z.number().min(0.5).max(1800).optional(),
+  storageBackend: z.enum(["supabase", "local"]),
+  storagePath: z.string().trim().max(300).optional(),
+  playbackUrl: z.string().trim().max(2048).optional(),
+  authorizedRights: z.boolean().default(true),
+});
+export type CustomAudioTrack = z.infer<typeof CustomAudioTrackSchema>;
+
+export const MusicConfigSchema = z.object({
+  source: z.enum(["builtin", "upload"]).default("builtin"),
+  builtinTrackId: z.string().trim().min(1).max(60).default("warm"),
+  customTrack: CustomAudioTrackSchema.optional(),
+  trimStart: z.number().min(0).max(1800).default(0),
+  trimEnd: z.number().min(0).max(1800).optional(),
+  musicVolume: z.number().min(0).max(1).default(0.75),
+  sfxVolume: z.number().min(0).max(1).default(0.85),
+  fadeInSeconds: z.number().min(0).max(10).default(1.2),
+  fadeOutSeconds: z.number().min(0).max(10).default(1.5),
+  loop: z.boolean().default(true),
+  playbackDurationSeconds: z.number().min(0).max(600).default(0),
+  recentTrackIds: z.array(z.string().trim().max(80)).max(8).default([]),
+});
+export type MusicConfig = z.infer<typeof MusicConfigSchema>;
+
+export const CatStickerExpressionSchema = z.enum([
+  "happy",
+  "crying",
+  "judging",
+  "shocked",
+  "smug",
+  "pleading",
+  "laughing",
+  "angry",
+  "blushing",
+]);
+export type CatStickerExpression = z.infer<typeof CatStickerExpressionSchema>;
+
+export const CatReactionStyleSchema = z.enum([
+  "auto",
+  "funny",
+  "cute",
+  "emotional",
+  "romantic",
+  "judging",
+  "chaotic",
+  "custom",
+]);
+export type CatReactionStyle = z.infer<typeof CatReactionStyleSchema>;
+
+export const CatConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  reactionStyle: CatReactionStyleSchema.default("auto"),
+  stageOverrides: z
+    .object({
+      opening: CatStickerExpressionSchema.optional(),
+      noEscalation: CatStickerExpressionSchema.optional(),
+      surprise: CatStickerExpressionSchema.optional(),
+      celebration: CatStickerExpressionSchema.optional(),
+    })
+    .optional(),
+});
+export type CatConfig = z.infer<typeof CatConfigSchema>;
+
 export const BirthdayProfileSchema = z.object({
   id: z.string().min(1),
   slug: z
@@ -241,8 +311,10 @@ export const BirthdayProfileSchema = z.object({
     .default(""),
   senderName: z.string().trim().max(60).optional(),
   catMessages: z.array(z.string().trim().min(1).max(160)).max(6).optional(),
+  catConfig: CatConfigSchema.optional(),
   photos: z.array(PhotoItemSchema).max(8).default([]),
   musicTrack: z.enum(["warm", "playful", "none"]).default("warm"),
+  musicConfig: MusicConfigSchema.optional(),
   showAge: z.boolean().default(false),
   age: z.number().int().min(1).max(120).optional(),
   ageStyle: AgeStyleSchema.default("minimal"),
@@ -282,6 +354,19 @@ export const PublicProfileSchema = BirthdayProfileSchema.omit({
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;
 
 export function sanitizeProfileForPublic(profile: BirthdayProfile): PublicProfile {
+  let sanitizedCustomTrack: CustomAudioTrack | undefined;
+  if (profile.musicConfig?.customTrack) {
+    sanitizedCustomTrack = { ...profile.musicConfig.customTrack };
+    delete sanitizedCustomTrack.storagePath;
+  }
+
+  const sanitizedMusicConfig: MusicConfig | undefined = profile.musicConfig
+    ? {
+        ...profile.musicConfig,
+        customTrack: sanitizedCustomTrack,
+      }
+    : undefined;
+
   return {
     id: profile.id,
     slug: profile.slug,
@@ -316,8 +401,10 @@ export function sanitizeProfileForPublic(profile: BirthdayProfile): PublicProfil
     birthdayMessage: profile.birthdayMessage,
     senderName: profile.senderName,
     catMessages: profile.catMessages,
+    catConfig: profile.catConfig,
     photos: profile.photos,
     musicTrack: profile.musicTrack,
+    musicConfig: sanitizedMusicConfig,
     showAge: profile.showAge,
     age: profile.age,
     ageStyle: profile.ageStyle,
@@ -325,6 +412,39 @@ export function sanitizeProfileForPublic(profile: BirthdayProfile): PublicProfil
     unlockAt: profile.unlockAt,
     passcodeQuestion: profile.passcodeQuestion,
     hasPasscode: Boolean(profile.passcodeQuestion && profile.passcodeAnswer),
+  };
+}
+
+export function resolveMusicConfig(profile: {
+  musicTrack: "warm" | "playful" | "none";
+  musicConfig?: MusicConfig;
+}): MusicConfig {
+  if (profile.musicConfig) {
+    return profile.musicConfig;
+  }
+  return {
+    source: "builtin",
+    builtinTrackId: profile.musicTrack || "warm",
+    trimStart: 0,
+    musicVolume: 0.75,
+    sfxVolume: 0.85,
+    fadeInSeconds: 1.2,
+    fadeOutSeconds: 1.5,
+    loop: true,
+    playbackDurationSeconds: 0,
+    recentTrackIds: [],
+  };
+}
+
+export function resolveCatConfig(profile?: {
+  catConfig?: CatConfig;
+}): CatConfig {
+  if (profile?.catConfig) {
+    return profile.catConfig;
+  }
+  return {
+    enabled: true,
+    reactionStyle: "auto",
   };
 }
 

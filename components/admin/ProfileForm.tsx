@@ -6,10 +6,13 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   isAllowedPhotoUrl,
+  resolveCatConfig,
+  resolveMusicConfig,
   sanitizeProfileForPublic,
   type AgePlacement,
   type AgeStyle,
   type BirthdayProfile,
+  type CatConfig,
   type ContentSource,
   type EmotionalIntensity,
   type ExperienceLanguage,
@@ -18,6 +21,7 @@ import {
   type InsideJoke,
   type MixedMoodWeights,
   type MoodInteractionMessages,
+  type MusicConfig,
   type PhotoItem,
   type RecipientType,
   type RelationshipPreset,
@@ -28,6 +32,8 @@ import type {
   GeneratedExperienceBundle,
 } from "@/lib/content/experienceContent";
 import { ExperiencePreviewModal } from "@/components/admin/ExperiencePreviewModal";
+import { MusicPickerSection } from "@/components/admin/MusicPickerSection";
+import { CatStickerControls } from "@/components/admin/CatStickerControls";
 
 interface ProfileFormProps {
   mode: "create" | "edit";
@@ -335,6 +341,9 @@ export function ProfileForm({ mode, initialProfile }: ProfileFormProps) {
   const [catDialogues, setCatDialogues] = useState<string[]>(
     initialExp?.catDialogues ?? initialProfile?.catMessages ?? []
   );
+  const [catConfig, setCatConfig] = useState<CatConfig>(() =>
+    resolveCatConfig({ catConfig: initialProfile?.catConfig })
+  );
   const [transitionMessage, setTransitionMessage] = useState(
     initialExp?.transitionMessage ?? ""
   );
@@ -363,8 +372,11 @@ export function ProfileForm({ mode, initialProfile }: ProfileFormProps) {
   const [senderName, setSenderName] = useState(
     initialProfile?.senderName ?? ""
   );
-  const [musicTrack, setMusicTrack] = useState<BirthdayProfile["musicTrack"]>(
-    initialProfile?.musicTrack ?? "warm"
+  const [musicConfig, setMusicConfig] = useState<MusicConfig>(() =>
+    resolveMusicConfig({
+      musicTrack: initialProfile?.musicTrack ?? "warm",
+      musicConfig: initialProfile?.musicConfig,
+    })
   );
   const [showAge, setShowAge] = useState(initialProfile?.showAge ?? false);
   const [age, setAge] = useState<string>(
@@ -511,8 +523,15 @@ export function ProfileForm({ mode, initialProfile }: ProfileFormProps) {
       birthdayMessage: birthdayMessage.trim(),
       senderName: senderName || undefined,
       catMessages: cleanCats.length > 0 ? cleanCats : undefined,
+      catConfig,
       photos,
-      musicTrack,
+      musicTrack:
+        musicConfig.source === "builtin" && musicConfig.builtinTrackId === "none"
+          ? "none"
+          : musicConfig.source === "builtin" && musicConfig.builtinTrackId === "playful"
+          ? "playful"
+          : "warm",
+      musicConfig,
       showAge,
       age: age ? Number(age) : undefined,
       ageStyle,
@@ -553,6 +572,7 @@ export function ProfileForm({ mode, initialProfile }: ProfileFormProps) {
     catDialogues,
     moodMessages,
     transitionMessage,
+    catConfig,
     memoriesHeading,
     memoriesSubtitle,
     cakeRevealTitle,
@@ -566,7 +586,7 @@ export function ProfileForm({ mode, initialProfile }: ProfileFormProps) {
     birthdayMessage,
     senderName,
     photos,
-    musicTrack,
+    musicConfig,
     showAge,
     age,
     ageStyle,
@@ -1563,6 +1583,15 @@ export function ProfileForm({ mode, initialProfile }: ProfileFormProps) {
                 className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-sm text-white placeholder:text-zinc-500"
               />
             </div>
+
+            <CatStickerControls
+              value={catConfig}
+              mood={mood}
+              mixedMoodWeights={mixedWeights}
+              catDialogues={catDialogues}
+              recipientName={name}
+              onChange={setCatConfig}
+            />
           </div>
 
           {/* D. Mood Highlights */}
@@ -1672,37 +1701,26 @@ export function ProfileForm({ mode, initialProfile }: ProfileFormProps) {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-zinc-200 mb-1.5">
-                  Signed By (Sender Name)
-                </label>
-                <input
-                  type="text"
-                  value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
-                  placeholder="e.g. Always yours, Sam"
-                  className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-zinc-200 mb-1.5">
-                  Birthday Music
-                </label>
-                <select
-                  value={musicTrack}
-                  onChange={(e) =>
-                    setMusicTrack(e.target.value as BirthdayProfile["musicTrack"])
-                  }
-                  className="w-full rounded-xl border border-white/15 bg-[#171c2b] px-3.5 py-2.5 text-sm text-white"
-                >
-                  <option value="warm">Warm Birthday Chime</option>
-                  <option value="playful">Playful Melody</option>
-                  <option value="none">No Music (SFX only)</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-sm font-medium text-zinc-200 mb-1.5">
+                Signed By (Sender Name)
+              </label>
+              <input
+                type="text"
+                value={senderName}
+                onChange={(e) => setSenderName(e.target.value)}
+                placeholder="e.g. Always yours, Sam"
+                className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+              />
             </div>
+
+            <MusicPickerSection
+              profileScope={initialProfile?.id || slug || "draft"}
+              mood={mood}
+              language={language}
+              value={musicConfig}
+              onChange={setMusicConfig}
+            />
 
             <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

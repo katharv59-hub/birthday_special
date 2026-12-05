@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import type { PublicProfile } from "@/lib/schema/profile";
+import {
+  resolveCatConfig,
+  resolveMusicConfig,
+  type CatConfig,
+  type MusicConfig,
+  type PublicProfile,
+} from "@/lib/schema/profile";
+import { MemeCatSticker } from "@/components/cats/MemeCatSticker";
+import { resolveContextualCatSticker } from "@/lib/cats/memeCats";
 import {
   resolveRecipientExperience,
   type ResolvedRecipientExperience,
@@ -14,6 +22,8 @@ import { soundEngine } from "@/lib/audio/soundEngine";
 
 interface StageCelebrationProps {
   profile: PublicProfile;
+  musicConfig?: MusicConfig;
+  catConfig?: CatConfig;
   experience?: ResolvedRecipientExperience;
   accessToken?: string;
   candlesLit: boolean[];
@@ -27,8 +37,20 @@ interface StageCelebrationProps {
 
 const REACTION_EMOJIS = ["🥳", "🥹", "😂", "❤️", "🎂"];
 
+const SERVER_PLAYBACK_SNAPSHOT = {
+  isPlaying: false,
+  currentKey: null,
+  activeMode: null,
+  currentTime: 0,
+  duration: 0,
+  error: null,
+};
+const getServerPlaybackSnapshot = () => SERVER_PLAYBACK_SNAPSHOT;
+
 export function StageCelebration({
   profile,
+  musicConfig: providedMusicConfig,
+  catConfig: providedCatConfig,
   experience: providedExperience,
   accessToken,
   candlesLit,
@@ -41,10 +63,44 @@ export function StageCelebration({
 }: StageCelebrationProps) {
   const resolved = providedExperience ?? resolveRecipientExperience(profile);
   const { ui, photos } = resolved;
+  const resolvedMusic = useMemo(
+    () => providedMusicConfig ?? resolveMusicConfig(profile),
+    [providedMusicConfig, profile]
+  );
+  const resolvedCatConfig = useMemo(
+    () => providedCatConfig ?? resolveCatConfig(profile),
+    [providedCatConfig, profile]
+  );
+  const celebrationSticker = useMemo(
+    () =>
+      resolveContextualCatSticker({
+        catConfig: resolvedCatConfig,
+        mood: profile.mood,
+        mixedMoodWeights: profile.mixedMoodWeights,
+        stage: "celebration",
+        candlesExtinguished,
+        dialogueText: candlesExtinguished
+          ? resolved.birthdayWishes
+          : resolved.cakeRevealMessage,
+      }),
+    [
+      candlesExtinguished,
+      profile.mixedMoodWeights,
+      profile.mood,
+      resolved.birthdayWishes,
+      resolved.cakeRevealMessage,
+      resolvedCatConfig,
+    ]
+  );
   const muted = useSyncExternalStore(
     soundEngine.subscribe,
     soundEngine.getMutedSnapshot,
     () => false
+  );
+  const playback = useSyncExternalStore(
+    soundEngine.subscribePlayback,
+    soundEngine.getPlaybackSnapshot,
+    getServerPlaybackSnapshot
   );
   const [micActive, setMicActive] = useState(false);
   const [micStatus, setMicStatus] = useState<string | null>(null);
@@ -60,11 +116,8 @@ export function StageCelebration({
   }, [candlesLit]);
 
   useEffect(() => {
-    soundEngine.startCelebrationMusic(profile.musicTrack);
-    return () => {
-      soundEngine.stopCelebrationMusic();
-    };
-  }, [profile.musicTrack]);
+    void soundEngine.playMusic(resolvedMusic, { mode: "experience" });
+  }, [resolvedMusic]);
 
   useEffect(() => {
     if (candlesExtinguished) {
@@ -76,7 +129,7 @@ export function StageCelebration({
     soundEngine.unlock();
     const nextMuted = soundEngine.toggleMute();
     if (!nextMuted) {
-      soundEngine.startCelebrationMusic(profile.musicTrack);
+      void soundEngine.playMusic(resolvedMusic, { mode: "experience" });
     }
   };
 
@@ -176,21 +229,28 @@ export function StageCelebration({
   const remainingCandles = candlesLit.filter(Boolean).length;
 
   return (
-    <div className="bg-celebration-canvas min-h-[100dvh] w-full text-[#1e1b18] transition-colors duration-700">
+    <div className="bg-celebration-canvas min-h-[100dvh] w-full overflow-x-hidden text-[#1e1b18] transition-colors duration-700">
       <ConfettiOverlay active={candlesExtinguished} />
 
-      <header className="mx-auto flex max-w-2xl items-center justify-between px-4 py-4">
-        <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-rose-600/80">
+      <header className="mx-auto flex max-w-2xl items-center justify-between gap-2 px-4 py-4">
+        <span className="min-w-0 flex-1 truncate font-mono text-[11px] uppercase tracking-[0.2em] text-rose-600/80">
           {ui.celebrationTopLabel}
         </span>
-        <button
-          type="button"
-          onClick={handleToggleMute}
-          aria-label={muted ? ui.soundOff : ui.musicOn}
-          className="flex h-9 items-center gap-2 rounded-full border border-stone-300 bg-white/80 px-3.5 text-xs font-medium text-stone-700 shadow-sm hover:bg-white transition-colors cursor-pointer"
-        >
-          <span>{muted ? ui.soundOff : ui.musicOn}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          {playback.error && !muted ? (
+            <span className="hidden sm:inline-block rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] text-rose-700">
+              Audio unavailable
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            aria-label={muted ? ui.soundOff : ui.musicOn}
+            className="flex h-9 items-center gap-2 rounded-full border border-stone-300 bg-white/80 px-3.5 text-xs font-medium text-stone-700 shadow-sm hover:bg-white transition-colors cursor-pointer"
+          >
+            <span>{muted ? ui.soundOff : ui.musicOn}</span>
+          </button>
+        </div>
       </header>
 
       <main className="mx-auto max-w-2xl px-4 pb-16 pt-2 sm:px-6">
@@ -281,19 +341,28 @@ export function StageCelebration({
             transition={{ duration: 0.65 }}
             className="mt-8 space-y-8"
           >
-            <article className="rounded-3xl border border-amber-200/80 bg-white/95 p-7 sm:p-10 shadow-xl shadow-amber-900/5">
+            <article className="rounded-3xl border border-amber-200/80 bg-white/95 p-5 sm:p-10 shadow-xl shadow-amber-900/5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-700">
-                  {ui.noteEyebrow}
-                </p>
-                {resolved.ageLine && resolved.agePlacement.finalWishes && (
-                  <span
-                    data-testid="age-wishes"
-                    className="rounded-full border border-rose-200/90 bg-rose-50 px-3 py-0.5 font-serif text-xs font-medium text-rose-700"
-                  >
-                    {resolved.ageLine}
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-700">
+                    {ui.noteEyebrow}
+                  </p>
+                  {resolved.ageLine && resolved.agePlacement.finalWishes && (
+                    <span
+                      data-testid="age-wishes"
+                      className="rounded-full border border-rose-200/90 bg-rose-50 px-3 py-0.5 font-serif text-xs font-medium text-rose-700"
+                    >
+                      {resolved.ageLine}
+                    </span>
+                  )}
+                </div>
+                {resolvedCatConfig.enabled ? (
+                  <MemeCatSticker
+                    expression={celebrationSticker}
+                    size="sm"
+                    className="-rotate-3"
+                  />
+                ) : null}
               </div>
               <div className="space-y-4 text-base sm:text-lg leading-relaxed text-stone-800 whitespace-pre-line break-words">
                 {resolved.birthdayWishes}
@@ -383,7 +452,7 @@ export function StageCelebration({
                           key={em}
                           type="button"
                           onClick={() => setSelectedEmoji(em)}
-                          className={`h-9 w-9 rounded-full text-lg transition-transform cursor-pointer ${
+                          className={`h-11 w-11 rounded-full text-lg transition-transform cursor-pointer ${
                             selectedEmoji === em
                               ? "bg-rose-100 ring-2 ring-rose-500 scale-110"
                               : "bg-stone-100 hover:bg-stone-200"
@@ -401,7 +470,7 @@ export function StageCelebration({
                       value={reactionNote}
                       onChange={(e) => setReactionNote(e.target.value)}
                       placeholder={ui.reactionPlaceholder}
-                      className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:border-rose-500 focus:outline-none"
+                      className="flex-1 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-base sm:text-sm text-stone-900 placeholder:text-stone-400 focus:border-rose-500 focus:outline-none"
                     />
                     <button
                       type="submit"

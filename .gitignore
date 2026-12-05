@@ -34,8 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local dev json store
+# local dev json store and uploaded dev audio
 /data/*.json
+/data/audio/
 
 # vercel
 .vercel

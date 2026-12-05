@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { MotionConfig } from "framer-motion";
-import type { PublicProfile } from "@/lib/schema/profile";
+import {
+  resolveCatConfig,
+  resolveMusicConfig,
+  type PublicProfile,
+} from "@/lib/schema/profile";
 import { resolveRecipientExperience } from "@/lib/content/experienceContent";
 import {
   createInitialState,
@@ -38,6 +42,32 @@ export function ExperiencePlayer({
     () => resolveRecipientExperience(profile),
     [profile]
   );
+
+  const musicConfig = useMemo(() => resolveMusicConfig(profile), [profile]);
+  const catConfig = useMemo(() => resolveCatConfig(profile), [profile]);
+
+  useEffect(() => {
+    soundEngine.setMusicVolume(musicConfig.musicVolume);
+    soundEngine.setSfxVolume(musicConfig.sfxVolume);
+  }, [musicConfig.musicVolume, musicConfig.sfxVolume]);
+
+  useEffect(() => {
+    const stopAll = () => {
+      soundEngine.stopMusic({ immediate: true, clearExperience: true });
+    };
+    window.addEventListener("pagehide", stopAll);
+    window.addEventListener("beforeunload", stopAll);
+    return () => {
+      window.removeEventListener("pagehide", stopAll);
+      window.removeEventListener("beforeunload", stopAll);
+      stopAll();
+    };
+  }, []);
+
+  const triggerExperienceMusic = useCallback(() => {
+    soundEngine.unlock();
+    void soundEngine.playMusic(musicConfig, { mode: "experience" });
+  }, [musicConfig]);
 
   const [passcodeInput, setPasscodeInput] = useState("");
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
@@ -83,6 +113,7 @@ export function ExperiencePlayer({
       if (res.ok) {
         soundEngine.unlock();
         soundEngine.play("collect");
+        void soundEngine.playMusic(musicConfig, { mode: "experience" });
         dispatch({ type: "PASSCODE_SOLVED" });
       } else {
         soundEngine.play("bonk");
@@ -104,6 +135,8 @@ export function ExperiencePlayer({
       <MotionConfig reducedMotion="user">
         <StageCelebration
           profile={profile}
+          musicConfig={musicConfig}
+          catConfig={catConfig}
           experience={resolvedExperience}
           accessToken={accessToken}
           candlesLit={state.candlesLit}
@@ -184,10 +217,15 @@ export function ExperiencePlayer({
       <StageWelcome
         recipientName={profile.name}
         experience={resolvedExperience}
+        catConfig={catConfig}
         allowSkip={profile.allowSkip || isPreview}
         isPreview={isPreview}
+        onStartMusic={triggerExperienceMusic}
         onContinue={handleWelcomeContinue}
-        onSkipToCake={() => dispatch({ type: "SKIP_TO_CELEBRATION" })}
+        onSkipToCake={() => {
+          triggerExperienceMusic();
+          dispatch({ type: "SKIP_TO_CELEBRATION" });
+        }}
       />
     </MotionConfig>
   );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
+import { hydrateProfileAudio } from "@/lib/audio/audioStorage";
 import { getProfileById } from "@/lib/db/profiles";
 import { ProfileForm } from "@/components/admin/ProfileForm";
 
@@ -22,9 +23,9 @@ export default async function EditProfilePage({ params }: EditProfilePageProps) 
   }
 
   return (
-    <div className="bg-dossier-grid min-h-[100dvh] text-zinc-100">
+    <div className="bg-dossier-grid min-h-[100dvh] overflow-x-hidden text-zinc-100">
       <header className="border-b border-white/10 bg-[#090b10]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-amber-400">
               EDIT PROFILE
@@ -52,7 +53,7 @@ export default async function EditProfilePage({ params }: EditProfilePageProps) 
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        <ProfileForm mode="edit" initialProfile={profile} />
+        <ProfileForm mode="edit" initialProfile={await hydrateProfileAudio(profile)} />
       </main>
     </div>
   );

@@ -12,10 +12,13 @@ export function BirthdayCake({
   onBlowCandle,
 }: BirthdayCakeProps) {
   const count = candlesLit.length;
-  const startX = 160 - ((count - 1) * 32) / 2;
+  // Keep 1..9 candles safely within the top frosting tier (x = 92..228)
+  const usableSpan = Math.min(118, Math.max(0, (count - 1) * 28));
+  const step = count > 1 ? usableSpan / (count - 1) : 0;
+  const startX = 160 - usableSpan / 2;
 
   return (
-    <div className="relative mx-auto w-full max-w-[320px] select-none">
+    <div className="relative mx-auto w-full max-w-[340px] select-none touch-manipulation">
       <svg
         viewBox="0 0 320 260"
         className="w-full h-auto drop-shadow-xl"
@@ -51,7 +54,8 @@ export function BirthdayCake({
 
         {/* Candles */}
         {candlesLit.map((isLit, idx) => {
-          const cx = startX + idx * 32;
+          const cx = startX + idx * step;
+          const hitWidth = count >= 7 ? 16 : 28;
           return (
             <g
               key={idx}
@@ -73,10 +77,10 @@ export function BirthdayCake({
             >
               {/* Invisible wide touch target */}
               <rect
-                x={cx - 14}
-                y={30}
-                width={28}
-                height={66}
+                x={cx - hitWidth / 2}
+                y={22}
+                width={hitWidth}
+                height={76}
                 fill="transparent"
               />
               {/* Candle stick */}

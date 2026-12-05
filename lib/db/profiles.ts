@@ -14,8 +14,27 @@ const DATA_DIR = path.join(process.cwd(), "data");
 const PROFILES_FILE = path.join(DATA_DIR, "profiles.json");
 const REACTIONS_FILE = path.join(DATA_DIR, "reactions.json");
 
-let memoryProfiles: BirthdayProfile[] | null = null;
-let memoryReactions: Reaction[] | null = null;
+export class StorageConfigError extends Error {
+  public readonly status = 503;
+  constructor(message: string) {
+    super(message);
+    this.name = "StorageConfigError";
+  }
+}
+
+export class DuplicateSlugError extends Error {
+  public readonly status = 409;
+  constructor(message: string) {
+    super(message);
+    this.name = "DuplicateSlugError";
+  }
+}
+
+export function isProductionRuntime(): boolean {
+  return (
+    process.env.NODE_ENV === "production" || process.env.VERCEL === "1"
+  );
+}
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(
@@ -24,9 +43,24 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+function assertStorageConfigured(): "supabase" | "local" {
+  if (isSupabaseConfigured()) {
+    return "supabase";
+  }
+  if (isProductionRuntime()) {
+    throw new StorageConfigError(
+      "Persistent database storage is not configured for production."
+    );
+  }
+  return "local";
+}
+
 function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!url || !key) {
+    throw new StorageConfigError("Supabase credentials are missing.");
+  }
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
@@ -35,80 +69,71 @@ export function generateAccessToken(): string {
 }
 
 async function readLocalProfiles(): Promise<BirthdayProfile[]> {
-  if (memoryProfiles) return memoryProfiles;
   try {
     const raw = await fs.readFile(PROFILES_FILE, "utf8");
     const parsed = JSON.parse(raw) as unknown[];
-    const valid = parsed
+    return parsed
       .map((item) => BirthdayProfileSchema.safeParse(item))
       .filter((res) => res.success)
       .map((res) => res.data);
-    if (valid.length > 0) {
-      memoryProfiles = valid;
-      return valid;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      const initial = [...SAMPLE_PROFILES];
+      await writeLocalProfiles(initial);
+      return initial;
     }
-  } catch {
-    // Initialize with sample profiles
+    throw new Error("Failed to read local profiles store.");
   }
-
-  memoryProfiles = [...SAMPLE_PROFILES];
-  await writeLocalProfiles(memoryProfiles);
-  return memoryProfiles;
 }
 
 async function writeLocalProfiles(profiles: BirthdayProfile[]): Promise<void> {
-  memoryProfiles = profiles;
-  try {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(
-      PROFILES_FILE,
-      JSON.stringify(profiles, null, 2),
-      "utf8"
-    );
-  } catch {
-    // On read-only serverless FS, keep in-memory fallback
-  }
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(
+    PROFILES_FILE,
+    JSON.stringify(profiles, null, 2),
+    "utf8"
+  );
 }
 
 async function readLocalReactions(): Promise<Reaction[]> {
-  if (memoryReactions) return memoryReactions;
   try {
     const raw = await fs.readFile(REACTIONS_FILE, "utf8");
     const parsed = JSON.parse(raw) as unknown[];
-    const valid = parsed
+    return parsed
       .map((item) => ReactionSchema.safeParse(item))
       .filter((r) => r.success)
       .map((r) => r.data);
-    memoryReactions = valid;
-    return valid;
-  } catch {
-    memoryReactions = [];
-    return [];
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code === "ENOENT") {
+      return [];
+    }
+    throw new Error("Failed to read local reactions store.");
   }
 }
 
 async function writeLocalReactions(reactions: Reaction[]): Promise<void> {
-  memoryReactions = reactions;
-  try {
-    await fs.mkdir(DATA_DIR, { recursive: true });
-    await fs.writeFile(
-      REACTIONS_FILE,
-      JSON.stringify(reactions, null, 2),
-      "utf8"
-    );
-  } catch {
-    // ignore read-only FS
-  }
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  await fs.writeFile(
+    REACTIONS_FILE,
+    JSON.stringify(reactions, null, 2),
+    "utf8"
+  );
 }
 
 export async function listProfiles(): Promise<BirthdayProfile[]> {
-  if (isSupabaseConfigured()) {
+  const mode = assertStorageConfigured();
+  if (mode === "supabase") {
     const sb = getSupabaseAdmin();
     const { data, error } = await sb
       .from("birthday_profiles")
       .select("data")
       .order("updated_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[db] listProfiles failed:", error.code, error.message);
+      throw new Error("Failed to load profiles.");
+    }
     return (data ?? [])
       .map((row) => BirthdayProfileSchema.safeParse(row.data))
       .filter((r) => r.success)
@@ -121,7 +146,24 @@ export async function listProfiles(): Promise<BirthdayProfile[]> {
 export async function getProfileById(
   id: string
 ): Promise<BirthdayProfile | null> {
-  const all = await listProfiles();
+  const mode = assertStorageConfigured();
+  if (mode === "supabase") {
+    const sb = getSupabaseAdmin();
+    const { data, error } = await sb
+      .from("birthday_profiles")
+      .select("data")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) {
+      console.error("[db] getProfileById failed:", error.code, error.message);
+      throw new Error("Failed to load profile.");
+    }
+    if (!data) return null;
+    const parsed = BirthdayProfileSchema.safeParse(data.data);
+    return parsed.success ? parsed.data : null;
+  }
+
+  const all = await readLocalProfiles();
   return all.find((p) => p.id === id) ?? null;
 }
 
@@ -129,14 +171,18 @@ export async function getProfileBySlug(
   slug: string
 ): Promise<BirthdayProfile | null> {
   const clean = slug.trim().toLowerCase();
-  if (isSupabaseConfigured()) {
+  const mode = assertStorageConfigured();
+  if (mode === "supabase") {
     const sb = getSupabaseAdmin();
     const { data, error } = await sb
       .from("birthday_profiles")
       .select("data")
       .eq("slug", clean)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[db] getProfileBySlug failed:", error.code, error.message);
+      throw new Error("Failed to load profile.");
+    }
     if (!data) return null;
     const parsed = BirthdayProfileSchema.safeParse(data.data);
     return parsed.success ? parsed.data : null;
@@ -149,6 +195,7 @@ export async function getProfileBySlug(
 export async function saveProfile(
   profileInput: BirthdayProfile
 ): Promise<BirthdayProfile> {
+  const mode = assertStorageConfigured();
   const now = new Date().toISOString();
   const profile = BirthdayProfileSchema.parse({
     ...profileInput,
@@ -156,8 +203,21 @@ export async function saveProfile(
     createdAt: profileInput.createdAt || now,
   });
 
-  if (isSupabaseConfigured()) {
+  if (mode === "supabase") {
     const sb = getSupabaseAdmin();
+    const { data: conflict } = await sb
+      .from("birthday_profiles")
+      .select("id")
+      .eq("slug", profile.slug)
+      .neq("id", profile.id)
+      .maybeSingle();
+
+    if (conflict) {
+      throw new DuplicateSlugError(
+        `Slug "${profile.slug}" is already used by another profile.`
+      );
+    }
+
     const { error } = await sb.from("birthday_profiles").upsert(
       {
         id: profile.id,
@@ -169,7 +229,16 @@ export async function saveProfile(
       },
       { onConflict: "id" }
     );
-    if (error) throw new Error(error.message);
+
+    if (error) {
+      if (error.code === "23505") {
+        throw new DuplicateSlugError(
+          `Slug "${profile.slug}" is already used by another profile.`
+        );
+      }
+      console.error("[db] saveProfile failed:", error.code, error.message);
+      throw new Error("Failed to save profile.");
+    }
     return profile;
   }
 
@@ -178,7 +247,9 @@ export async function saveProfile(
     (p) => p.slug === profile.slug && p.id !== profile.id
   );
   if (conflict) {
-    throw new Error(`Slug "${profile.slug}" is already used by another profile.`);
+    throw new DuplicateSlugError(
+      `Slug "${profile.slug}" is already used by another profile.`
+    );
   }
 
   const existsIdx = all.findIndex((p) => p.id === profile.id);
@@ -191,13 +262,17 @@ export async function saveProfile(
 }
 
 export async function deleteProfile(id: string): Promise<void> {
-  if (isSupabaseConfigured()) {
+  const mode = assertStorageConfigured();
+  if (mode === "supabase") {
     const sb = getSupabaseAdmin();
     const { error } = await sb
       .from("birthday_profiles")
       .delete()
       .eq("id", id);
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[db] deleteProfile failed:", error.code, error.message);
+      throw new Error("Failed to delete profile.");
+    }
     return;
   }
 
@@ -206,9 +281,10 @@ export async function deleteProfile(id: string): Promise<void> {
 }
 
 export async function addReaction(reactionInput: Reaction): Promise<Reaction> {
+  const mode = assertStorageConfigured();
   const reaction = ReactionSchema.parse(reactionInput);
 
-  if (isSupabaseConfigured()) {
+  if (mode === "supabase") {
     const sb = getSupabaseAdmin();
     const { error } = await sb.from("birthday_reactions").insert({
       id: reaction.id,
@@ -220,7 +296,10 @@ export async function addReaction(reactionInput: Reaction): Promise<Reaction> {
       game_outcome: reaction.gameOutcome ?? null,
       created_at: reaction.createdAt,
     });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[db] addReaction failed:", error.code, error.message);
+      throw new Error("Failed to save reaction.");
+    }
     return reaction;
   }
 
@@ -230,7 +309,8 @@ export async function addReaction(reactionInput: Reaction): Promise<Reaction> {
 }
 
 export async function listReactions(profileId?: string): Promise<Reaction[]> {
-  if (isSupabaseConfigured()) {
+  const mode = assertStorageConfigured();
+  if (mode === "supabase") {
     const sb = getSupabaseAdmin();
     let query = sb
       .from("birthday_reactions")
@@ -238,7 +318,10 @@ export async function listReactions(profileId?: string): Promise<Reaction[]> {
       .order("created_at", { ascending: false });
     if (profileId) query = query.eq("profile_id", profileId);
     const { data, error } = await query;
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.error("[db] listReactions failed:", error.code, error.message);
+      throw new Error("Failed to load reactions.");
+    }
     return (data ?? []).map((r) => ({
       id: r.id,
       profileId: r.profile_id,

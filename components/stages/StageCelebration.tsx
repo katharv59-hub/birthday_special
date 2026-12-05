@@ -10,6 +10,7 @@ import { soundEngine } from "@/lib/audio/soundEngine";
 
 interface StageCelebrationProps {
   profile: PublicProfile;
+  accessToken?: string;
   candlesLit: boolean[];
   candlesExtinguished: boolean;
   suspicionScore: number;
@@ -23,6 +24,7 @@ const REACTION_EMOJIS = ["🥳", "🥹", "😂", "❤️", "🎂"];
 
 export function StageCelebration({
   profile,
+  accessToken,
   candlesLit,
   candlesExtinguished,
   suspicionScore,
@@ -147,6 +149,7 @@ export function StageCelebration({
         body: JSON.stringify({
           profileId: profile.id,
           profileSlug: profile.slug,
+          accessToken,
           emoji: selectedEmoji,
           message: reactionNote.trim() || undefined,
           suspicionScore,

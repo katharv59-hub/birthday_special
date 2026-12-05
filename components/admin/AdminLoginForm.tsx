@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 
 interface AdminLoginFormProps {
   usingDefaultDevPassword: boolean;
+  authConfigured: boolean;
 }
 
 export function AdminLoginForm({
   usingDefaultDevPassword,
+  authConfigured,
 }: AdminLoginFormProps) {
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -17,7 +19,7 @@ export function AdminLoginForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password || loading) return;
+    if (!password || loading || !authConfigured) return;
     setLoading(true);
     setError(null);
 
@@ -29,7 +31,8 @@ export function AdminLoginForm({
       });
 
       if (!res.ok) {
-        setError("Incorrect password. Please try again.");
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setError(data.error || "Incorrect password. Please try again.");
         setLoading(false);
         return;
       }
@@ -57,7 +60,14 @@ export function AdminLoginForm({
           </p>
         </div>
 
-        {usingDefaultDevPassword && (
+        {!authConfigured && (
+          <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 font-mono text-xs text-rose-200 leading-relaxed">
+            Admin sign-in is disabled until server authentication environment
+            variables are configured.
+          </div>
+        )}
+
+        {authConfigured && usingDefaultDevPassword && (
           <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-3.5 font-mono text-xs text-amber-200 leading-relaxed">
             Dev mode: <code>ADMIN_PASSWORD</code> is not set in{" "}
             <code>.env.local</code>, so the temporary password is{" "}
@@ -80,7 +90,8 @@ export function AdminLoginForm({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter admin password..."
-              className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none"
+              disabled={!authConfigured}
+              className="w-full rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-white placeholder:text-zinc-500 focus:border-amber-400 focus:outline-none disabled:opacity-50"
               autoFocus
             />
           </div>
@@ -91,7 +102,7 @@ export function AdminLoginForm({
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !authConfigured}
             className="w-full min-h-[48px] rounded-xl bg-amber-400 px-6 py-3 font-display font-bold text-zinc-950 hover:bg-amber-300 disabled:opacity-60 cursor-pointer"
           >
             {loading ? "Signing in..." : "Unlock Dashboard"}

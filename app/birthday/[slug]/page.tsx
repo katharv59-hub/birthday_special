@@ -1,9 +1,12 @@
-import crypto from "crypto";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getProfileBySlug } from "@/lib/db/profiles";
-import { sanitizeProfileForPublic } from "@/lib/schema/profile";
+import {
+  sanitizeProfileForPublic,
+  type BirthdayProfile,
+} from "@/lib/schema/profile";
 import { isAdminAuthenticated } from "@/lib/auth/admin";
+import { safeTokenMatch } from "@/lib/security/tokens";
 import { ExperiencePlayer } from "@/components/ExperiencePlayer";
 
 export const dynamic = "force-dynamic";
@@ -11,13 +14,6 @@ export const dynamic = "force-dynamic";
 interface BirthdayPageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ t?: string; preview?: string }>;
-}
-
-function safeTokenMatch(a: string, b: string): boolean {
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 export async function generateMetadata({
@@ -37,8 +33,44 @@ export default async function BirthdayPage({
   const { slug } = await params;
   const { t, preview } = await searchParams;
 
-  const profile = await getProfileBySlug(slug);
-  const isAdmin = await isAdminAuthenticated();
+  let profile: BirthdayProfile | null = null;
+  let isAdmin = false;
+  let storageUnavailable = false;
+
+  try {
+    [profile, isAdmin] = await Promise.all([
+      getProfileBySlug(slug),
+      isAdminAuthenticated(),
+    ]);
+  } catch {
+    storageUnavailable = true;
+  }
+
+  if (storageUnavailable) {
+    return (
+      <div className="bg-dossier-grid min-h-[100dvh] flex items-center justify-center px-4 text-zinc-100">
+        <div className="w-full max-w-md rounded-2xl border border-amber-500/30 bg-[#111520]/90 p-8 text-center shadow-2xl space-y-4">
+          <p className="font-mono text-xs uppercase tracking-[0.2em] text-amber-400">
+            503 // TEMPORARILY UNAVAILABLE
+          </p>
+          <h1 className="font-display text-2xl font-bold text-white">
+            Case file service unavailable
+          </h1>
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            This birthday experience is temporarily unavailable while storage is
+            being configured. Please try again later.
+          </p>
+          <Link
+            href="/"
+            className="inline-block rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 font-mono text-xs text-zinc-200 hover:bg-white/10 transition-colors"
+          >
+            Return Home
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const isPreviewMode = preview === "1" && isAdmin;
 
   const tokenValid =
@@ -75,5 +107,12 @@ export default async function BirthdayPage({
   }
 
   const publicProfile = sanitizeProfileForPublic(profile);
-  return <ExperiencePlayer profile={publicProfile} isPreview={isPreviewMode} />;
+  const urlToken = typeof t === "string" ? t : undefined;
+  return (
+    <ExperiencePlayer
+      profile={publicProfile}
+      accessToken={urlToken}
+      isPreview={isPreviewMode}
+    />
+  );
 }

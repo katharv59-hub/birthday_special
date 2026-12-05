@@ -18,11 +18,13 @@ import { soundEngine } from "@/lib/audio/soundEngine";
 
 interface ExperiencePlayerProps {
   profile: PublicProfile;
+  accessToken?: string;
   isPreview?: boolean;
 }
 
 export function ExperiencePlayer({
   profile,
+  accessToken,
   isPreview = false,
 }: ExperiencePlayerProps) {
   const candleCount =
@@ -84,6 +86,7 @@ export function ExperiencePlayer({
         body: JSON.stringify({
           slug: profile.slug,
           answer: passcodeInput.trim(),
+          accessToken,
         }),
       });
       if (res.ok) {
@@ -109,6 +112,7 @@ export function ExperiencePlayer({
     return (
       <StageCelebration
         profile={profile}
+        accessToken={accessToken}
         candlesLit={state.candlesLit}
         candlesExtinguished={state.candlesExtinguished}
         suspicionScore={state.suspicion}

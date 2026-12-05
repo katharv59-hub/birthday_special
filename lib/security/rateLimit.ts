@@ -1,6 +1,9 @@
 import crypto from "crypto";
 import net from "net";
-import { createClient } from "@supabase/supabase-js";
+import {
+  createSupabaseAdminClient,
+  isSupabaseConfigured,
+} from "@/lib/db/supabaseAdmin";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -26,13 +29,6 @@ function isUpstashConfigured(): boolean {
   return Boolean(
     process.env.UPSTASH_REDIS_REST_URL?.trim() &&
       process.env.UPSTASH_REDIS_REST_TOKEN?.trim()
-  );
-}
-
-function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
   );
 }
 
@@ -171,11 +167,7 @@ async function checkSupabaseRateLimit(
   limit: number,
   windowSeconds: number
 ): Promise<RateLimitResult> {
-  const sb = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } }
-  );
+  const sb = createSupabaseAdminClient();
 
   const { data, error } = await sb.rpc("check_rate_limit", {
     p_key: key,
@@ -184,6 +176,13 @@ async function checkSupabaseRateLimit(
   });
 
   if (error || !data) {
+    if (error) {
+      console.error(
+        "[rateLimit] Supabase RPC check_rate_limit failed:",
+        error.code,
+        error.message
+      );
+    }
     throw new Error("Shared rate limit check failed.");
   }
 
